@@ -32,95 +32,112 @@ type Root struct {
 
 // Candidate 是查找链上的一站。
 type Candidate struct {
-	Label string
-	Path  string
-	Hit   bool
-	Note  string
-	Env   bool // 是不是环境变量项
+	Label  string
+	Path   string
+	Exists bool // 这个位置有没有现成的数据
+	Chosen bool // 最终是不是用了它
+	Env    bool // 是不是环境变量项
+	Note   string
 }
 
 func resolveDataRoot() (*Root, error) {
-	r := &Root{}
-
-	// 1. HINT_HOME
-	if v := os.Getenv("HINT_HOME"); v != "" {
-		abs := v
-		if a, err := filepath.Abs(v); err == nil {
-			abs = a
-		}
-		if !isDataDir(abs) {
-			if err := extractSeed(abs); err != nil {
-				return nil, fmt.Errorf("HINT_HOME 指向的目录不存在，且无法释放样例数据: %w", err)
-			}
-			r.Fresh = true
-		}
-		r.Chain = append(r.Chain, Candidate{Label: "HINT_HOME", Path: abs, Hit: true, Env: true})
-		r.Path, r.From = abs, "HINT_HOME"
-		return r, nil
+	var chain []Candidate
+	probe := func(label, path string) int {
+		chain = append(chain, Candidate{Label: label, Path: path, Exists: isDataDir(path)})
+		return len(chain) - 1
 	}
-	r.Chain = append(r.Chain, Candidate{Label: "HINT_HOME", Path: "（未设置）", Env: true})
 
-	// 2. 当前目录
+	home, herr := os.UserHomeDir()
+	homeDir := ""
+	if herr == nil {
+		homeDir = filepath.Join(home, ".hint", "data")
+	}
+
+	hintHome := os.Getenv("HINT_HOME")
+	if hintHome != "" {
+		if a, err := filepath.Abs(hintHome); err == nil {
+			hintHome = a
+		}
+	}
+
+	// 按优先级把四个位置都摆出来（都探一遍，才能告诉用户"别处也有一份"）
+	homeIdx, hintIdx := -1, -1
+	if hintHome != "" {
+		hintIdx = probe("HINT_HOME", hintHome)
+	} else {
+		chain = append(chain, Candidate{Label: "HINT_HOME", Path: "（未设置）", Env: true})
+	}
 	if cwd, err := os.Getwd(); err == nil {
-		p := filepath.Join(cwd, "data")
-		hit := isDataDir(p)
-		r.Chain = append(r.Chain, Candidate{Label: "./data", Path: p, Hit: hit})
-		if hit {
-			r.Path, r.From = p, "./data"
-			return r, nil
-		}
+		probe("./data", filepath.Join(cwd, "data"))
 	}
-
-	// 3. 可执行文件同级
 	if exe, err := os.Executable(); err == nil {
-		p := filepath.Join(filepath.Dir(exe), "data")
-		hit := isDataDir(p)
-		r.Chain = append(r.Chain, Candidate{Label: "<exe 同级>/data", Path: p, Hit: hit})
-		if hit {
-			r.Path, r.From = p, "<exe 同级>/data"
-			return r, nil
+		probe("<exe 同级>/data", filepath.Join(filepath.Dir(exe), "data"))
+	}
+	if homeDir != "" {
+		homeIdx = probe("~/.hint/data", homeDir)
+	}
+
+	pick := -1
+	for i, c := range chain {
+		if c.Exists {
+			pick = i
+			break
 		}
 	}
 
-	// 4. 用户目录兜底
-	home, err := os.UserHomeDir()
-	if err != nil {
-		return nil, err
+	r := &Root{}
+	if pick < 0 {
+		// 一个都没有：按优先级释放内置样例（设了 HINT_HOME 就放那儿，否则用户目录）
+		target, idx := "", -1
+		switch {
+		case hintIdx >= 0:
+			target, idx = chain[hintIdx].Path, hintIdx
+		case homeIdx >= 0:
+			target, idx = chain[homeIdx].Path, homeIdx
+		default:
+			return nil, fmt.Errorf("找不到可以存放数据的位置，请设 HINT_HOME")
+		}
+		if err := extractSeed(target); err != nil {
+			return nil, err
+		}
+		chain[idx].Exists = true
+		chain[idx].Note = "刚释放内置样例"
+		pick = idx
+		r.Fresh = true
 	}
-	p := filepath.Join(home, ".hint", "data")
-	if isDataDir(p) {
-		r.Chain = append(r.Chain, Candidate{Label: "~/.hint/data", Path: p, Hit: true})
-		r.Path, r.From = p, "~/.hint/data"
-		return r, nil
+
+	chain[pick].Chosen = true
+	for i := range chain {
+		if i != pick && chain[i].Exists {
+			chain[i].Note = "也存在，但优先级更低"
+		}
 	}
-	if err := extractSeed(p); err != nil {
-		return nil, err
-	}
-	r.Chain = append(r.Chain, Candidate{Label: "~/.hint/data", Path: p, Hit: true, Note: "刚释放内置样例"})
-	r.Path, r.From, r.Fresh = p, "~/.hint/data（新建）", true
+	r.Path = chain[pick].Path
+	r.From = chain[pick].Label
+	r.Chain = chain
 	return r, nil
 }
 
 // printRootChain 解释「为什么用的是这个目录」。
 func printRootChain(r *Root) {
-	fmt.Printf("%s\n", theme.Bold.Sprint(r.Path))
-	fmt.Printf("%s\n", theme.Dim.Sprint("来源: "+r.From))
+	fmt.Println(theme.Bold.Sprint(r.Path))
+	fmt.Println(theme.Dim.Sprint("来源: " + r.From))
 	if r.Fresh {
-		fmt.Println(theme.Yellow.Sprint("这个目录是刚创建的（没找到现成的数据目录）。"))
-		fmt.Println(theme.Dim.Sprint("想让数据待在别处：hint move <目标目录>，再按提示设 HINT_HOME。"))
+		fmt.Println(theme.Yellow.Sprint("这个目录是刚创建的（原来一个数据目录都没找到）。"))
+		fmt.Println(theme.Dim.Sprint("想让它待在别处：hint move <目标目录>，再按提示设 HINT_HOME。"))
 	}
 	fmt.Println()
 	fmt.Println(theme.Dim.Sprint("查找顺序（先命中先用）:"))
 	for _, c := range r.Chain {
 		mark := theme.Dim.Sprint("·")
-		if c.Hit {
+		if c.Chosen {
 			mark = theme.Green.Sprint("✓")
 		}
-		note := ""
+		line := width.Pad(c.Label, 20) + theme.Dim.Sprint(c.Path)
 		if c.Note != "" {
-			note = "  " + c.Note
+			line += "  " + theme.Dim.Sprint(c.Note)
 		}
-		fmt.Printf("  %s %s %s%s\n", mark, width.Pad(c.Label, 20), theme.Dim.Sprint(c.Path), theme.Dim.Sprint(note))
+		fmt.Printf("  %s %s\n", mark, line)
 	}
 	fmt.Println()
 	fmt.Printf("  %s 在仓库目录里运行（./data 优先），或 %s 钉死到固定位置\n",

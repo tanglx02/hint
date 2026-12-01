@@ -82,7 +82,7 @@ func run(argv []string) int {
 		}
 		root = rinfo.Path
 		if rinfo.Fresh {
-			fmt.Fprintln(os.Stderr, theme.Yellow.Sprint("hint: 没找到数据目录，已把内置样例释放到 ") + root)
+			fmt.Fprintln(os.Stderr, theme.Yellow.Sprint("hint: 没找到数据目录，已把内置样例释放到 ")+root)
 			fmt.Fprintln(os.Stderr, theme.Dim.Sprint("      不想让它待在用户目录：hint move <目标目录>，再按提示设 HINT_HOME"))
 		}
 	}
