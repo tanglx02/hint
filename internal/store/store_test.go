@@ -3,6 +3,7 @@ package store
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -94,4 +95,59 @@ func writeFile(p, body string) error {
 		return err
 	}
 	return os.WriteFile(p, []byte(body), 0o644)
+}
+
+// 新建分类要能无损追加，不能把用户写在文件里的 note 字段搞丢
+func TestAddCategoryPreservesOtherKeys(t *testing.T) {
+	dir := t.TempDir()
+	if err := writeFile(filepath.Join(dir, "categories.json"), `{
+  "note": "我自己写的说明",
+  "categories": [{"id": "recon", "name": "信息收集", "order": 10}]
+}`); err != nil {
+		t.Fatal(err)
+	}
+	created, err := AddCategory(dir, "cloud", "云原生", "K8s")
+	if err != nil || !created {
+		t.Fatalf("应当新增成功: created=%v err=%v", created, err)
+	}
+	// 重复添加不该产生第二条
+	created, err = AddCategory(dir, "cloud", "云原生", "")
+	if err != nil || created {
+		t.Fatalf("重复添加应当返回 created=false: %v %v", created, err)
+	}
+	b, _ := os.ReadFile(filepath.Join(dir, "categories.json"))
+	body := string(b)
+	if !strings.Contains(body, "我自己写的说明") {
+		t.Errorf("原有说明字段被覆盖了:\n%s", body)
+	}
+	if strings.Count(body, `"cloud"`) != 1 {
+		t.Errorf("cloud 重复写入:\n%s", body)
+	}
+	if !strings.Contains(body, "云原生") {
+		t.Errorf("中文名没写进去:\n%s", body)
+	}
+	if got := MaxCategoryOrder(dir); got != 20 {
+		t.Errorf("order 应当递增到 20，实际 %d", got)
+	}
+}
+
+// 空分类也要能被 new 选到
+func TestEmptyCategoryInAllCats(t *testing.T) {
+	dir := t.TempDir()
+	if err := writeFile(filepath.Join(dir, "categories.json"), `{"categories":[{"id":"cloud","name":"云原生","order":10}]}`); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(dir, "cloud"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	s, err := Load(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(s.Cats) != 0 {
+		t.Fatal("空分类不该出现在浏览列表里")
+	}
+	if len(s.AllCats) != 1 || s.AllCats[0].ID != "cloud" {
+		t.Fatal("空分类必须留在 AllCats 里，否则新建条目时选不到")
+	}
 }

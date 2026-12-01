@@ -50,12 +50,16 @@ GOOS=linux GOARCH=arm64 go build -o hint .
 | `hint <工具> <段落>` | 段落可写 `帮助`/`示例`/`笔记`/`全部` |
 | `hint list` | 列出全部收录内容 |
 | `hint search <关键词>` | 在名称、别名、标签、描述、正文里搜 |
+| **`hint new [名字]`** | **新建条目：选分类 → 自动生成骨架** |
+| **`hint newcat [中文名]`** | **新建分类** |
+| **`hint save`** | **自检 + git add/commit/push 一条龙** |
+| **`hint export [文件.zip]`** | **打成 zip 备份（不走 git 时用）** |
 | `hint check` | 扫描数据里疑似凭据的写法 |
 | `hint hooks install` | 给当前 git 仓库装 pre-commit 凭据检查 |
 | `hint where` | 打印当前生效的数据目录 |
 | `hint init [目录]` | 把内置样例数据释放出来（默认 `./data`） |
 
-选项：`-a/--all` 三类一起看，`-p/--print` 强制纯文本输出，`-w/--width N` 指定宽度，`-d/--dir PATH` 临时换数据目录，`--no-color`，`--json`（check 用）。
+选项：`-a/--all` 三类一起看，`-p/--print` 强制纯文本输出，`-w/--width N` 指定宽度，`-d/--dir PATH` 临时换数据目录，`-c/--cat` 指定分类，`-s/--summary` 一句话描述，`-m/--message` 提交说明，`--no-push`，`--no-color`，`--json`（check 用）。
 
 ### 交互界面按键
 
@@ -72,9 +76,48 @@ q            退出
 
 ## 加内容（不用改代码、不用重新编译）
 
-### 加一个工具 = 加一个 md 文件
+### 加工具：一条命令，骨架自动生成
 
-在 `data/<分类目录>/` 下丢一个 md 文件，下次运行就出现在列表里。
+```bash
+hint new                    # 交互式：问名字 → 列分类让你选 → 生成文件
+hint new sqlmap             # 名字先给，剩下的还是问
+hint new sqlmap -c vulnscan -s "SQL 注入检测"    # 全参数，脚本里用
+hint newcat 云原生           # 新建分类：目录名自动生成，也可手动指定
+```
+
+输出长这样：
+
+```
+✓ 已创建 sqlmap  （分类：漏洞扫描）
+  文件  /path/to/data/vulnscan/sqlmap.md
+
+  下一步：
+    写内容   notepad "/path/to/data/vulnscan/sqlmap.md"
+    看效果   hint sqlmap
+    备份     hint save
+```
+
+要点：
+
+- **不用记格式**，写错也不会崩，最差只是排得丑
+- 骨架来自 `data/_template.md` —— **想换成自己的格式就改那个文件**，下次 `hint new` 生成的就是你的风格
+- 它不会自动打开编辑器（除了 `hint save` 里那几个 git 命令，这个工具不启动任何外部程序），而是把打开命令打出来给你粘
+- 分类也可以临时新建：选分类时输入 `n`
+
+### 加分类：一条命令
+
+```bash
+hint newcat 云原生              # 目录名自动取 cat6 这种，中文名进配置
+hint newcat 云原生 cloud         # 自己指定目录名
+hint newcat 云原生 cloud -s "K8s 与容器编排"
+```
+
+它会建目录 + 写进 `data/categories.json`，两步都做了。新建的空分类会立刻出现在 `hint new` 的分类列表里（但浏览菜单里只显示有内容的分类，不占地方）。
+
+### 也可以手写：直接丢一个 md 文件
+
+不想用命令就在 `data/<分类目录>/` 下丢一个 md 文件，下次运行就出现在列表里。
+下面这份就是最小可用的样子（`hint new` 生成的和它同构）：
 
 ````markdown
 ---
@@ -109,7 +152,7 @@ nmap -sS -Pn -T4 10.0.0.1
 自由写。标题、**粗体**、`行内代码`、列表、表格、引用都能渲染。
 ````
 
-### 加一个分类 = 加一个目录
+### 手写分类（等价于 newcat 干的事）
 
 在 `data/` 下建一个**ASCII 名字**的目录，条目放进去即可。想在菜单里显示中文名，二选一：
 
@@ -179,6 +222,8 @@ nmap -sS -Pn -T4 10.0.0.1
 - **`--print` 模式**：非终端环境（管道、日志、截图）自动降级为纯文本，不会吐 ANSI 控制符
 - **未知工具名给近似建议**：`hint nmapx` 会提示「你是不是想找: nmap」
 - **`hint check --json`**：方便塞进 CI 或别的脚本
+- **新增与备份也进了命令行**：原需求书只要求「加文件不改代码」，实际做成了 `hint new` / `hint newcat` / `hint save` / `hint export` —— 记格式和改 JSON 这两件事最容易劝退，交给命令做
+- **条目骨架可自定义**：`data/_template.md` 就是模板本身，改它等于改 `hint new` 的产出
 
 ### 已知限制
 
@@ -194,7 +239,10 @@ nmap -sS -Pn -T4 10.0.0.1
 
 这是**查**的工具，不是**跑**的工具。
 
-- 代码里**没有**任何执行用户输入、调用 shell、`os/exec` 的地方（唯一的进程交互是读 `os.Stdin`）
+- **笔记里的命令永远不会被执行**：程序里没有任何地方把数据内容当成命令去跑，也没有 shell 调用
+- 唯一的 `os/exec` 用在 `hint save`：只调 `git`，只跑 `add` / `commit` / `push` 三个写死的子命令，
+  参数以 argv 数组传递、不经过 shell、不做字符串拼接（`cmd_save.go` 顶部有边界说明）。
+  就算提交信息里带了 `; rm -rf /`，那也只是一句提交文案
 - 完全离线，不联网、不调 LLM（需求 C2）
 - 帮助翻译是**人写的**内容，不是机器翻译
 - `hint check` 只读扫描数据文件，不修改任何内容
@@ -222,13 +270,15 @@ hint hooks install     # 在 .git/hooks/ 下写 pre-commit
 ## 代码结构
 
 ```
-main.go              命令行入口、参数解析、子命令
+main.go              命令行入口、参数解析、子命令分发
+cmd_new.go           hint new / newcat：生成骨架、选分类、登记分类
+cmd_save.go          hint save / export：git 提交与 zip 打包
 paths.go             数据目录查找 + 内置样例释放
 data/                ★ 数据（唯一需要你维护的部分）
   categories.json    分类定义
   recon/nmap.md      工具条目
 internal/
-  store/             加载 md、解析 frontmatter 与三节正文
+  store/             加载 md、解析 frontmatter 与三节正文、分类登记
   render/            三类内容的终端排版（帮助两栏 / 示例 / 笔记）
   md/                markdown 渲染器（CJK 宽度、折行、标点禁则）
   tui/               交互界面：菜单、阅读器、搜索
@@ -236,6 +286,7 @@ internal/
   width/             显示宽度计算（CJK 按 2 列）
   theme/             ANSI 样式
   audit/             凭据自检 + pre-commit 钩子内容
+  scaffold/          条目骨架生成（读 data/_template.md）
 ```
 
 依赖关系是单向的：`main → tui → render → md → width/theme`，`store` 不依赖渲染层。想换 UI 只动 `tui`，想换排版只动 `render`/`md`。
@@ -246,12 +297,33 @@ internal/
 go test ./...
 ```
 
-覆盖：数据加载与别名解析、加文件即时生效、凭据自检四类模式、界面在 5 种窗口尺寸下不超宽不崩。
+覆盖：数据加载与别名解析、加文件即时生效、新建分类不丢原有字段、生成的骨架能直接被识别、凭据自检四类模式、界面在 5 种窗口尺寸下不超宽不崩。
 
-## 数据备份
+## 备份
+
+一条命令，自检 + 提交 + 推送：
 
 ```bash
-git add -A && git commit -m "update notes" && git push
+hint save                          # 提交说明自动带时间戳
+hint save -m "加了 sqlmap 的笔记"   # 自己写说明
+hint save --no-push                # 只提交，不推
 ```
 
-数据全在 `data/` 下，push 到 gitee / github / 自建 git（比如那台 Armbian）都行。换机 clone 即用。
+`hint save` 会先跑一遍凭据自检，扫到疑似凭据就**拒绝提交**（比等你 push 完再发现强）。
+第一次用要先配远端：
+
+```bash
+git remote add origin https://gitee.com/<你>/hint-data.git
+hint save
+```
+
+没配 git、或者只是想丢一份到网盘：
+
+```bash
+hint export                        # → hint-backup-20261201-1541.zip
+hint export D:ackup\hint.zip
+```
+
+zip 里是完整的 `data/`（带 `data/` 前缀），解压到任意仓库根目录就是一份可用数据。
+
+不管是 push 到 gitee / github / 自建 git（比如那台 Armbian），还是丢 zip，数据全在 `data/` 下，换机 clone 即用。
