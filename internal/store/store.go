@@ -47,10 +47,14 @@ type Tool struct {
 
 // Store 是全部数据的索引。
 type Store struct {
-	Root  string
-	Cats  []*Category
-	Tools []*Tool
-	byKey map[string]*Tool
+	Root string
+	// Cats 只含「有内容」的分类，用于浏览与展示
+	Cats []*Category
+	// AllCats 含全部已登记的分类（包括还没放东西的空分类），
+	// 新建条目时要靠它才能选到刚建好的分类。
+	AllCats []*Category
+	Tools   []*Tool
+	byKey   map[string]*Tool
 }
 
 type categoriesFile struct {
@@ -137,7 +141,8 @@ func Load(root string) (*Store, error) {
 		}
 		return s.Cats[i].ID < s.Cats[j].ID
 	})
-	live := s.Cats[:0]
+	s.AllCats = s.Cats
+	live := make([]*Category, 0, len(s.Cats))
 	for _, c := range s.Cats {
 		if len(c.Tools) == 0 {
 			continue

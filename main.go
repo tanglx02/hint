@@ -33,8 +33,12 @@ type options struct {
 	all     bool
 	quiet   bool
 	json    bool
+	noPush  bool
 	width   int
 	dir     string
+	cat     string
+	summary string
+	msg     string
 	args    []string
 }
 
@@ -87,9 +91,28 @@ func run(argv []string) int {
 		}
 	}
 
-	st, err := loadStore(root)
-	if err != nil {
-		fmt.Fprintln(os.Stderr, "hint: "+err.Error())
+	st, lerr := loadStore(root)
+	if lerr != nil {
+		// 新建分类/条目、备份这些操作在空目录里也要能用
+		st = &store.Store{Root: root}
+	}
+
+	// 新增与备份类子命令（如果刚好有同名工具，优先当工具查）
+	if len(opts.args) > 0 && st.Find(opts.args[0]) == nil {
+		switch opts.args[0] {
+		case "new", "add":
+			return cmdNew(opts, root, st)
+		case "newcat", "category", "cat":
+			return cmdNewCat(opts, root, st)
+		case "save", "commit":
+			return cmdSave(opts, root)
+		case "export", "backup", "zip":
+			return cmdExport(opts, root)
+		}
+	}
+
+	if lerr != nil {
+		fmt.Fprintln(os.Stderr, "hint: "+lerr.Error())
 		return 1
 	}
 
@@ -171,6 +194,26 @@ func parseArgs(argv []string) (*options, error) {
 			o.quiet = true
 		case a == "--json":
 			o.json = true
+		case a == "--no-push" || a == "--local":
+			o.noPush = true
+		case a == "-c" || a == "--cat":
+			if i+1 >= len(argv) {
+				return nil, fmt.Errorf("%s 需要一个分类", a)
+			}
+			i++
+			o.cat = argv[i]
+		case a == "-s" || a == "--summary":
+			if i+1 >= len(argv) {
+				return nil, fmt.Errorf("%s 需要一句话描述", a)
+			}
+			i++
+			o.summary = argv[i]
+		case a == "-m" || a == "--message":
+			if i+1 >= len(argv) {
+				return nil, fmt.Errorf("%s 需要提交说明", a)
+			}
+			i++
+			o.msg = argv[i]
 		case a == "-w" || a == "--width":
 			if i+1 >= len(argv) {
 				return nil, fmt.Errorf("%s 需要一个数字", a)
@@ -440,22 +483,36 @@ func minInt(a, b int) int {
 func printHelp() {
 	fmt.Print(`hint — 终端命令速查工具（只查不跑，完全离线）
 
-用法:
+查看:
   hint                      进入交互菜单：分类 → 工具 → 详情
   hint <工具名>             直接看某个工具，例如 hint nmap
   hint <工具名> <段落>      直接定位段落：帮助 / 示例 / 笔记 / 全部
   hint list                 列出全部收录内容
   hint search <关键词>      在名称、标签、描述与正文里搜
-  hint check                扫描数据里疑似凭据的写法
-  hint hooks install        给当前 git 仓库装 pre-commit 凭据检查
+
+新增内容（都不用改代码、不用重新编译）:
+  hint new [工具名]         交互式新建条目：选分类 → 自动生成骨架 → 填内容
+  hint new <名> -c <分类> -s "描述"    非交互模式
+  hint newcat [中文名] [目录名]        新建分类
   hint where                打印数据目录位置
-  hint init [目录]          把内置样例数据释放到指定目录（默认 ./data）
+
+备份:
+  hint save                 自检 + git add/commit/push 一条龙
+  hint save -m "说明"       自定义提交说明
+  hint save --no-push       只提交不推送
+  hint export [文件.zip]    打成 zip（没配 git 时用）
+  hint check                只做凭据自检
+  hint hooks install        给当前 git 仓库装 pre-commit 检查
 
 选项:
   -a, --all        三类内容一起看
   -p, --print      不走交互界面，直接打印（管道/截图友好）
   -w, --width N    指定输出宽度（默认取终端宽度，非终端时 100）
   -d, --dir PATH   临时指定数据目录
+  -c, --cat ID     新建条目时指定分类
+  -s, --summary S  新建条目时指定一句话描述
+  -m, --message S  save 时的提交说明
+      --no-push    save 时只提交不推送
       --no-color   关闭颜色
       --json       check 时按 JSON 行输出
   -h, --help       显示本帮助
@@ -470,6 +527,6 @@ func printHelp() {
   q          退出
 
 数据目录（按优先级）: $HINT_HOME > ./data > 可执行文件同级 data > ~/.hint/data
-每个工具一个 md 文件，放在 data/<分类目录>/ 下，加文件即加内容，不用重新编译。
+数据就是 data/ 下的 markdown：加文件 = 加内容，加目录 = 加分类。
 `)
 }
