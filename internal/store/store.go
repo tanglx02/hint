@@ -260,10 +260,18 @@ func (t *Tool) searchBody(kw string) string {
 	body := t.HelpSrc + "\n" + t.ExamplesSrc + "\n" + t.NotesSrc
 	for _, line := range strings.Split(body, "\n") {
 		if strings.Contains(strings.ToLower(line), kw) {
-			return strings.TrimSpace(line)
+			return plainSnippet(line)
 		}
 	}
 	return ""
+}
+
+// plainSnippet 去掉行内 markdown 标记，让搜索结果的片段更易读。
+func plainSnippet(s string) string {
+	for _, m := range []string{"**", "__", "~~", "`", "###", "##", "#", "- ", "> "} {
+		s = strings.ReplaceAll(s, m, "")
+	}
+	return strings.TrimSpace(s)
 }
 
 func containsAny(list []string, kw string) bool {

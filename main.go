@@ -254,9 +254,9 @@ func printTool(t *store.Tool, sec, w int) int {
 		if t.Summary != "" {
 			head += theme.Dim.Sprint(" — " + t.Summary)
 		}
-		fmt.Println(head)
+		fmt.Println(width.TruncateVisible(head, w))
 		if len(t.Tags) > 0 {
-			fmt.Println(theme.Dim.Sprint("  标签: " + strings.Join(t.Tags, " · ")))
+			fmt.Println(width.TruncateVisible(theme.Dim.Sprint("  标签: "+strings.Join(t.Tags, " · ")), w))
 		}
 		fmt.Println(theme.Dim.Sprint(strings.Repeat("─", minInt(w, 80))))
 	}

@@ -603,7 +603,7 @@ func isCJK(r rune) bool {
 var closingPunct = map[rune]bool{
 	'。': true, '，': true, '、': true, '；': true, '：': true, '？': true, '！': true,
 	'）': true, '】': true, '》': true, '」': true, '』': true, '”': true, '’': true,
-	'〉': true, '…': true, '·': true,
+	'〉': true, '…': true, '·': true, '—': true, '～': true,
 	',': true, '.': true, ';': true, '?': true, '!': true, ')': true, ']': true, '}': true,
 }
 
@@ -725,6 +725,18 @@ func tokenize(cs []cell) []token {
 			toks = append(toks, token{{'\n', c.f}})
 		case c.r == ' ':
 			flush()
+			toks = append(toks, token{c})
+		case isCJK(c.r) && closingPunct[c.r]:
+			// 中文标点紧贴前一个字符，保证它不会跑到行首
+			if len(word) > 0 {
+				flush()
+				toks[len(toks)-1] = append(toks[len(toks)-1], c)
+				continue
+			}
+			if n := len(toks); n > 0 && !(len(toks[n-1]) == 1 && toks[n-1][0].r == ' ') {
+				toks[n-1] = append(toks[n-1], c)
+				continue
+			}
 			toks = append(toks, token{c})
 		case isCJK(c.r):
 			flush()

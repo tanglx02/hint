@@ -230,6 +230,12 @@ func parseHelp(src string) []helpGroup {
 			cur.Items[last].Entry.Desc = append(cur.Items[last].Entry.Desc, trimmed)
 			continue
 		}
+		// markdown 列表项当成说明文字，不当成键
+		if strings.HasPrefix(trimmed, "- ") || strings.HasPrefix(trimmed, "* ") ||
+			strings.HasPrefix(trimmed, "+ ") || orderedBullet(trimmed) {
+			addFree(trimmed)
+			continue
+		}
 		key, desc := splitKeyDesc(trimmed)
 		if key == "" {
 			continue
@@ -245,6 +251,15 @@ func parseHelp(src string) []helpGroup {
 	}
 	push()
 	return groups
+}
+
+// orderedBullet 判断是不是 "1. xxx" 这种有序列表项。
+func orderedBullet(s string) bool {
+	i := 0
+	for i < len(s) && s[i] >= '0' && s[i] <= '9' {
+		i++
+	}
+	return i > 0 && i < len(s) && (s[i] == '.' || s[i] == ')') && i+1 < len(s) && s[i+1] == ' '
 }
 
 func looksLikeKey(s string) bool {

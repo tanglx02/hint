@@ -1,7 +1,10 @@
 // Package width 计算字符串在终端里占用的列数（CJK 宽字符按 2 列算）。
 package width
 
-import "unicode/utf8"
+import (
+	"strings"
+	"unicode/utf8"
+)
 
 type span struct{ lo, hi rune }
 
@@ -177,7 +180,10 @@ func TruncateVisible(s string, w int) string {
 		n += rw
 		i += size
 	}
-	return s[:i] + "\x1b[0m…"
+	if strings.IndexByte(s, 0x1b) >= 0 {
+		return s[:i] + "\x1b[0m…"
+	}
+	return s[:i] + "…"
 }
 
 func spaces(n int) string {

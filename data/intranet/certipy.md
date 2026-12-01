@@ -17,7 +17,7 @@ order: 10
   明文密码。
 
 -hashes <LM:NT>
-  用哈希代替密码：-hashes :31d6cfe0d16ae931b73c59d7e0c089c0（LM 位留空即可）。
+  用哈希代替密码，写法是 -hashes :<32位NT哈希>（LM 位留空即可）。
 
 -dc-ip <IP>
   域控 IP。DNS 解析不到域内名字时必加，否则会卡在找 DC 上。

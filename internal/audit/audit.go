@@ -24,6 +24,7 @@ type rule struct {
 
 var rules = []rule{
 	{"明文密码", regexp.MustCompile(`(?i)(password|passwd|pwd)\s*[:=]\s*\S{3,}`)},
+	{"中文密码", regexp.MustCompile(`(密码|口令|密钥)\s*[:=：]\s*\S{3,}`)},
 	{"令牌", regexp.MustCompile(`(?i)\b(token|bearer|jwt|sessionid)\s*[:=]\s*[A-Za-z0-9._\-]{8,}`)},
 	{"API Key", regexp.MustCompile(`(?i)\b(api[_-]?key|apikey|secret[_-]?key|access[_-]?key|secret)\s*[:=]\s*[A-Za-z0-9/+=._\-]{8,}`)},
 	{"私钥", regexp.MustCompile(`-----BEGIN (RSA |DSA |EC |OPENSSH |PGP )?PRIVATE KEY-----`)},
@@ -92,9 +93,19 @@ func mask(s string) string {
 // PreCommitHook 是需要写入 .git/hooks/pre-commit 的内容。
 const PreCommitHook = `#!/bin/sh
 # 由 hint hooks install 生成：提交前扫描数据里疑似凭据的内容
-if command -v hint >/dev/null 2>&1; then
-    hint check --quiet || exit 1
-else
+BIN=""
+for c in hint ./hint ./hint.exe ./dist/hint ./dist/hint.exe ../hint ../hint.exe; do
+    if command -v "$c" >/dev/null 2>&1; then BIN="$c"; break; fi
+done
+if [ -z "$BIN" ]; then
     echo "hint: 未找到可执行文件，跳过凭据自检" >&2
+    exit 0
 fi
+"$BIN" check --quiet || {
+    echo "" >&2
+    echo "提交被拦下：上面的文件里疑似有凭据。" >&2
+    echo "确认要提交的，在该行加注释 hint:allow 后重试；" >&2
+    echo "误报可以 git commit --no-verify 跳过。" >&2
+    exit 1
+}
 `
