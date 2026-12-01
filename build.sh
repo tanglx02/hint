@@ -29,8 +29,4 @@ build() {
 for t in "${targets[@]}"; do
   build "${t%/*}" "${t#*/}"
 done
-
-# 当前平台再单独出一份，方便直接用
-go build -trimpath -ldflags "-s -w" -o dist/hint .
-printf '  %-28s %s\n' "hint (本机)" "$(du -h dist/hint | cut -f1)"
-echo "done -> dist/"
+echo "done -> dist/  （本机调试：go build -o hint .）"
