@@ -73,21 +73,33 @@ func run(argv []string) int {
 	}
 
 	root := opts.dir
+	var rinfo *Root
 	if root == "" {
-		root, err = resolveDataRoot()
+		rinfo, err = resolveDataRoot()
 		if err != nil {
 			fmt.Fprintln(os.Stderr, "hint: "+err.Error())
 			return 1
+		}
+		root = rinfo.Path
+		if rinfo.Fresh {
+			fmt.Fprintln(os.Stderr, theme.Yellow.Sprint("hint: 没找到数据目录，已把内置样例释放到 ") + root)
+			fmt.Fprintln(os.Stderr, theme.Dim.Sprint("      不想让它待在用户目录：hint move <目标目录>，再按提示设 HINT_HOME"))
 		}
 	}
 
 	if len(opts.args) > 0 {
 		switch opts.args[0] {
 		case "where", "data":
+			if opts.all && rinfo != nil {
+				printRootChain(rinfo)
+				return 0
+			}
 			fmt.Println(root)
 			return 0
 		case "init":
 			return cmdInit(opts)
+		case "move", "mv":
+			return cmdMove(opts, root)
 		}
 	}
 
@@ -331,13 +343,13 @@ func cmdSearch(st *store.Store, kw string) int {
 
 func cmdCheck(o *options) int {
 	root := o.dir
-	var err error
 	if root == "" {
-		root, err = resolveDataRoot()
+		ri, err := resolveDataRoot()
 		if err != nil {
 			fmt.Fprintln(os.Stderr, "hint: "+err.Error())
 			return 1
 		}
+		root = ri.Path
 	}
 	findings, err := audit.Scan(root)
 	if err != nil {
@@ -494,7 +506,8 @@ func printHelp() {
   hint new [工具名]         交互式新建条目：选分类 → 自动生成骨架 → 填内容
   hint new <名> -c <分类> -s "描述"    非交互模式
   hint newcat [中文名] [目录名]        新建分类
-  hint where                打印数据目录位置
+  hint where                打印数据目录位置（加 -a 看完整查找顺序）
+  hint move <目录>          把数据搬到别处（只复制，不删旧目录）
 
 备份:
   hint save                 自检 + git add/commit/push 一条龙

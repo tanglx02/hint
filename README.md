@@ -37,7 +37,42 @@ GOOS=linux GOARCH=arm64 go build -o hint .
 
 仓库 clone 下来，`go build` 一次就能用 —— 数据就是仓库里的 `data/` 目录，没有数据库、没有安装步骤、没有配置文件目录。
 
-如果只想要「一个 exe + 一份数据」，把 `dist/hint.exe` 和 `data/` 放同一个目录也行（程序会优先找可执行文件同级的 `data/`）。
+如果只想要「一个 exe + 一份数据」，把 `dist/hint.exe` 和 `data/` 放同一个目录也行。
+
+### 数据到底读的是哪一份
+
+`hint where` 给路径，`hint where -a` 告诉你**为什么**是这一份：
+
+```
+D:\hint-data
+来源: HINT_HOME
+
+查找顺序（先命中先用）:
+  ✓ HINT_HOME            D:\hint-data
+  · ./data               E:\work\hint\data
+  · <exe 同级>/data      D:\tools\hint\data
+  · ~/.hint/data         C:\Users\you\.hint\data
+```
+
+四个位置按顺序找，先命中先用：
+
+| 顺序 | 位置 | 什么时候命中 |
+|---|---|---|
+| 1 | `$HINT_HOME` | 设了就用它；指向不存在的目录会自动释放样例数据 |
+| 2 | `./data` | 在仓库目录里运行 |
+| 3 | `<exe 同级>/data` | exe 和 data 放在一起，拷到哪都能用 |
+| 4 | `~/.hint/data` | 以上都没找到 —— **会自动新建** |
+
+**第 4 条是兜底，也是最容易踩坑的一条**：把 exe 单独拷到别处运行（丢桌面、放进 PATH），数据就会落到用户目录 —— Windows 上是 `C:\Users\<你>\.hint\data`，而不是你以为的仓库里。所以命中它时程序会在 stderr 打一行提示，不会闷声跑偏。
+
+真跑偏了，一条命令搬回来：
+
+```bash
+hint move E:\hint-data          # 复制过去（不删旧目录）
+setx HINT_HOME "E:\hint-data"   # 钉死，新开终端生效
+```
+
+`hint move` 只复制不删除 —— 旧目录确认无误后自己删。数据这事不该由程序动手。
 
 ---
 
@@ -56,7 +91,8 @@ GOOS=linux GOARCH=arm64 go build -o hint .
 | **`hint export [文件.zip]`** | **打成 zip 备份（不走 git 时用）** |
 | `hint check` | 扫描数据里疑似凭据的写法 |
 | `hint hooks install` | 给当前 git 仓库装 pre-commit 凭据检查 |
-| `hint where` | 打印当前生效的数据目录 |
+| `hint where` | 打印当前生效的数据目录（`-a` 看查找顺序） |
+| **`hint move <目录>`** | **把数据搬到别处（只复制，不删旧目录）** |
 | `hint init [目录]` | 把内置样例数据释放出来（默认 `./data`） |
 
 选项：`-a/--all` 三类一起看，`-p/--print` 强制纯文本输出，`-w/--width N` 指定宽度，`-d/--dir PATH` 临时换数据目录，`-c/--cat` 指定分类，`-s/--summary` 一句话描述，`-m/--message` 提交说明，`--no-push`，`--no-color`，`--json`（check 用）。
