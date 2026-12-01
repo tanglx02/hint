@@ -22,12 +22,12 @@ const (
 )
 
 type detailState struct {
-	tool     *store.Tool
-	tab      int
-	scroll   int
-	query    string
-	hits     []int
-	hitIdx   int
+	tool      *store.Tool
+	tab       int
+	scroll    int
+	query     string
+	hits      []int
+	hitIdx    int
 	searching bool
 }
 

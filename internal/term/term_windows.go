@@ -35,11 +35,11 @@ const (
 	enableWrapAtEOLOutput           = 0x0002
 	enableVirtualTerminalProcessing = 0x0004
 
-	enableProcessedInput        = 0x0001
-	enableLineInput             = 0x0002
-	enableEchoInput             = 0x0004
-	enableWindowInput           = 0x0008
-	enableVirtualTerminalInput  = 0x0200
+	enableProcessedInput       = 0x0001
+	enableLineInput            = 0x0002
+	enableEchoInput            = 0x0004
+	enableWindowInput          = 0x0008
+	enableVirtualTerminalInput = 0x0200
 )
 
 func getMode(f *os.File) (uint32, bool) {
