@@ -7,3 +7,6 @@
 *.pfx
 *.ccache
 *.key
+
+# 工具自身的项目数据
+.workbuddy/
