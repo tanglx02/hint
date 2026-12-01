@@ -46,7 +46,13 @@ func LoadTool(path, catID string) (*Tool, error) {
 		t.Name = strings.TrimSuffix(base, filepath.Ext(base))
 	}
 	t.Summary = meta.first("summary")
-	t.Aliases = meta.list("aliases", "alias")
+	// 别名里重复写工具名的情况很常见，去掉，别在界面上出现 "nmap (nmap, nm)"
+	lowerName := strings.ToLower(t.Name)
+	for _, a := range meta.list("aliases", "alias") {
+		if a != "" && strings.ToLower(a) != lowerName {
+			t.Aliases = append(t.Aliases, a)
+		}
+	}
 	t.Tags = meta.list("tags", "tag")
 	if n, err := strconv.Atoi(meta.first("order")); err == nil {
 		t.Order = n
