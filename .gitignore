@@ -1,0 +1,9 @@
+# 编译产物
+/hint
+/hint.exe
+/dist/
+
+# 临时/敏感
+*.pfx
+*.ccache
+*.key

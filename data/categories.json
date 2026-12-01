@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "note": "分类配置。加新分类只需在 data/ 下建一个 ASCII 名字的目录，再在这里登记中文名；不登记也行，会以目录名当显示名。",
+  "categories": [
+    { "id": "recon", "name": "信息收集", "order": 10, "desc": "扫端口、探服务、摸清目标长相" },
+    { "id": "vulnscan", "name": "漏洞扫描", "order": 20, "desc": "批量验证已知漏洞，出结果再人工确认" },
+    { "id": "webattack", "name": "Web 攻击", "order": 30, "desc": "目录爆破、参数 fuzz、注入与绕过" },
+    { "id": "intranet", "name": "内网渗透", "order": 40, "desc": "AD 域、横向移动、凭据与票据" },
+    { "id": "postex", "name": "后渗透", "order": 50, "desc": "凭据提取、持久化、痕迹清理" },
+    { "id": "cracking", "name": "口令攻击", "order": 60, "desc": "在线爆破与离线破解" },
+    { "id": "network", "name": "网络工具", "order": 70, "desc": "代理、抓包、隧道、转发" },
+    { "id": "linux", "name": "Linux 命令", "order": 80, "desc": "天天用但还是记不住的那些" },
+    { "id": "ops", "name": "系统运维", "order": 90, "desc": "排障、监控、批量操作" }
+  ]
+}
