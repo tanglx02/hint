@@ -600,13 +600,19 @@ internal/
 测试覆盖：数据加载与别名解析、加文件即时生效、新建分类不丢原有字段、生成的骨架能直接被识别、
 凭据自检四类模式、界面在 5 种窗口尺寸下不超宽不崩。
 
-打 tag 自动发布：
+发版（任选其一）：
 
 ```bash
-git tag v1.0.0 && git push origin v1.0.0
+./release.sh v1.0.1 "修了 xxx"   # 本地一键：测试 → 编译 → 打 tag → 建 Release
 ```
 
-GitHub Actions 会跑测试、交叉编译、生成 `SHA256SUMS` 并创建 Release。
+或者手动：
+
+```bash
+git tag v1.0.1 && git push origin v1.0.1
+```
+
+脚本会依次跑：`go vet` → `go test` → 交叉编译 5 个平台 → 生成 `SHA256SUMS` → 打 tag → `gh release create`。
 
 ---
 
