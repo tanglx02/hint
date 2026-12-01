@@ -6,8 +6,8 @@ cd "$(dirname "$0")"
 VER=$(sed -n 's/^const version = "\(.*\)"/\1/p' main.go | head -1)
 echo "hint $VER"
 
-rm -rf dist
 mkdir -p dist
+rm -f dist/hint* 2>/dev/null || true
 
 targets=(
   "windows/amd64"
