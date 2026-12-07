@@ -83,6 +83,9 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("/api/save", s.handleSave)
 	mux.HandleFunc("/api/delete", s.handleDelete)
 	mux.HandleFunc("/api/category", s.handleCategory)
+	mux.HandleFunc("/api/category/update", s.handleCategoryUpdate)
+	mux.HandleFunc("/api/category/delete", s.handleCategoryDelete)
+	mux.HandleFunc("/api/category/reorder", s.handleCategoryReorder)
 	mux.HandleFunc("/api/preview", s.handlePreview)
 	mux.HandleFunc("/api/search", s.handleSearch)
 	mux.HandleFunc("/api/rawwrite", s.handleRawWrite)
@@ -151,6 +154,7 @@ type catItem struct {
 	ID    string     `json:"id"`
 	Name  string     `json:"name"`
 	Desc  string     `json:"desc"`
+	Order int        `json:"order"`
 	Tools []toolItem `json:"tools"`
 }
 
@@ -184,7 +188,7 @@ func (s *Server) handleState(w http.ResponseWriter, r *http.Request) {
 	}
 	resp := stateResp{Root: s.Root}
 	for _, c := range st.Cats {
-		item := catItem{ID: c.ID, Name: c.Name, Desc: c.Desc, Tools: []toolItem{}}
+		item := catItem{ID: c.ID, Name: c.Name, Desc: c.Desc, Order: c.Order, Tools: []toolItem{}}
 		for _, t := range c.Tools {
 			rel, _ := filepath.Rel(s.Root, t.Path)
 			item.Tools = append(item.Tools, toolItem{
@@ -206,11 +210,15 @@ func (s *Server) handleState(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		if !found {
-			resp.Categories = append(resp.Categories, catItem{ID: c.ID, Name: c.Name, Desc: c.Desc})
+			resp.Categories = append(resp.Categories, catItem{ID: c.ID, Name: c.Name, Desc: c.Desc, Order: c.Order, Tools: []toolItem{}})
 		}
 	}
+	// 按 categories.json 里的 order 排，跟终端里的顺序保持一致
 	sort.SliceStable(resp.Categories, func(i, j int) bool {
-		return resp.Categories[i].Name < resp.Categories[j].Name
+		if resp.Categories[i].Order != resp.Categories[j].Order {
+			return resp.Categories[i].Order < resp.Categories[j].Order
+		}
+		return resp.Categories[i].ID < resp.Categories[j].ID
 	})
 	resp.Total = st.Count()
 	writeJSON(w, 200, resp)
@@ -453,6 +461,169 @@ func (s *Server) handleCategory(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, 200, map[string]string{"id": id, "name": in.Name})
+}
+
+// ---------- /api/category/update ----------
+
+func (s *Server) handleCategoryUpdate(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		ID    string `json:"id"`
+		Name  string `json:"name"`
+		Desc  string `json:"desc"`
+		Order *int   `json:"order"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 64<<10)).Decode(&in); err != nil {
+		writeErr(w, 400, "请求体解析失败")
+		return
+	}
+	in.ID = strings.TrimSpace(in.ID)
+	in.Name = strings.TrimSpace(in.Name)
+	if !validCatID(in.ID) {
+		writeErr(w, 400, "非法的分类 ID")
+		return
+	}
+	if in.Name == "" {
+		writeErr(w, 400, "分类名不能为空")
+		return
+	}
+	st, err := store.Load(s.Root)
+	if err != nil {
+		writeErr(w, 500, err.Error())
+		return
+	}
+	var cur *store.Category
+	for _, c := range st.AllCats {
+		if c.ID == in.ID {
+			cur = c
+		} else if c.Name == in.Name {
+			writeErr(w, 409, "这个分类名已经存在了")
+			return
+		}
+	}
+	if cur == nil {
+		writeErr(w, 404, "分类不存在")
+		return
+	}
+	order := cur.Order
+	if in.Order != nil {
+		order = *in.Order
+	}
+	ok, err := store.UpdateCategory(s.Root, in.ID, in.Name, strings.TrimSpace(in.Desc), order)
+	if err != nil {
+		writeErr(w, 500, err.Error())
+		return
+	}
+	if !ok {
+		writeErr(w, 404, "分类不存在")
+		return
+	}
+	// 老格式目录里的 category.json 也跟着改，免得两处描述打架
+	_ = store.UpdateCategoryDirMeta(s.Root, in.ID, in.Name, strings.TrimSpace(in.Desc), order)
+	writeJSON(w, 200, map[string]any{"id": in.ID, "name": in.Name, "desc": in.Desc, "order": order})
+}
+
+// ---------- /api/category/delete ----------
+
+func (s *Server) handleCategoryDelete(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		ID    string `json:"id"`
+		Force bool   `json:"force"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 64<<10)).Decode(&in); err != nil {
+		writeErr(w, 400, "请求体解析失败")
+		return
+	}
+	id := strings.TrimSpace(in.ID)
+	if !validCatID(id) {
+		writeErr(w, 400, "非法的分类 ID")
+		return
+	}
+	st, err := store.Load(s.Root)
+	if err != nil {
+		writeErr(w, 500, err.Error())
+		return
+	}
+	var cat *store.Category
+	for _, c := range st.AllCats {
+		if c.ID == id {
+			cat = c
+			break
+		}
+	}
+	if cat == nil {
+		writeErr(w, 404, "分类不存在")
+		return
+	}
+	n := len(cat.Tools)
+	if n > 0 && !in.Force {
+		writeJSON(w, 409, map[string]any{
+			"error": "这个分类下还有 " + strconv.Itoa(n) + " 个条目，确认要连条目一起删掉吗？",
+			"count": n,
+		})
+		return
+	}
+	if _, err := store.DeleteCategory(s.Root, id); err != nil {
+		writeErr(w, 500, err.Error())
+		return
+	}
+	// 只清这个分类目录里的 .md 和 category.json，别碰用户放的其他文件
+	dir := filepath.Join(s.Root, id)
+	if entries, err := os.ReadDir(dir); err == nil {
+		for _, e := range entries {
+			name := e.Name()
+			if e.IsDir() {
+				continue
+			}
+			low := strings.ToLower(name)
+			if strings.HasSuffix(low, ".md") || low == "category.json" {
+				_ = os.Remove(filepath.Join(dir, name))
+			}
+		}
+		// 目录空了就一并去掉，非空（用户自己的文件）保留
+		if rest, err := os.ReadDir(dir); err == nil && len(rest) == 0 {
+			_ = os.Remove(dir)
+		}
+	}
+	writeJSON(w, 200, map[string]any{"id": id, "deleted": n})
+}
+
+// ---------- /api/category/reorder ----------
+
+func (s *Server) handleCategoryReorder(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		IDs []string `json:"ids"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 64<<10)).Decode(&in); err != nil {
+		writeErr(w, 400, "请求体解析失败")
+		return
+	}
+	for _, id := range in.IDs {
+		if !validCatID(id) {
+			writeErr(w, 400, "非法的分类 ID："+id)
+			return
+		}
+	}
+	if err := store.ReorderCategories(s.Root, in.IDs); err != nil {
+		writeErr(w, 500, err.Error())
+		return
+	}
+	if st2, err := store.Load(s.Root); err == nil {
+		for _, c := range st2.AllCats {
+			_ = store.UpdateCategoryDirOrder(s.Root, c.ID, c.Order)
+		}
+	}
+	writeJSON(w, 200, map[string]bool{"ok": true})
+}
+
+// validCatID 拒绝带分隔符、指向别处或虚拟「未分类」的分类 ID。
+func validCatID(id string) bool {
+	if id == "" || id == "." || id == ".." || id == "_root" {
+		return false
+	}
+	if strings.ContainsAny(id, "/\\") {
+		return false
+	}
+	return id == safeDir(id)
 }
 
 // ---------- /api/preview ----------

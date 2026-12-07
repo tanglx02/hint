@@ -25,7 +25,7 @@ import (
 //go:embed all:data
 var seedFS embed.FS
 
-const version = "1.2.0"
+const version = "1.2.1"
 
 type options struct {
 	noColor bool

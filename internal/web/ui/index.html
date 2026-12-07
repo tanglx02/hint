@@ -13,7 +13,7 @@
   --shadow:0 12px 34px rgba(24,32,64,.11);
   --mono:ui-monospace,SFMono-Regular,"Cascadia Mono",Consolas,"Liberation Mono",monospace;
   --sans:-apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei","PingFang SC",sans-serif;
-  --side-w:292px; --prev-w:45%;
+  --side-w:344px; --prev-w:45%;
 }
 html[data-theme="dark"]{
   --bg:#0c1016; --panel:#151b24; --panel-2:#111720; --side:#10151d; --sunk:#1d2531;
@@ -25,17 +25,17 @@ html[data-theme="dark"]{
 *{box-sizing:border-box}
 [hidden]{display:none !important}
 html,body{height:100%;margin:0}
-body{font-family:var(--sans);font-size:13px;color:var(--text);background:var(--bg);display:flex;flex-direction:column;overflow:hidden;-webkit-font-smoothing:antialiased}
+body{font-family:var(--sans);font-size:14px;color:var(--text);background:var(--bg);display:flex;flex-direction:column;overflow:hidden;-webkit-font-smoothing:antialiased}
 button{font:inherit;cursor:pointer;color:var(--text)}
 input,select,textarea{font:inherit;color:var(--text)}
-.btn{border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:6px 11px;font-size:12px;display:inline-flex;align-items:center;gap:6px;white-space:nowrap;transition:background .12s,border-color .12s,transform .12s}
+.btn{border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:7px 12px;font-size:13px;display:inline-flex;align-items:center;gap:6px;white-space:nowrap;transition:background .12s,border-color .12s,transform .12s}
 .btn:hover{background:var(--sunk);border-color:var(--muted)}
 .btn:active{transform:translateY(1px)}
 .btn.primary{background:linear-gradient(135deg,var(--accent),var(--accent-2));border-color:transparent;color:#fff;box-shadow:0 3px 10px rgba(85,102,232,.24)}
 .btn.primary:hover{filter:brightness(1.07)}
 .btn.ghost{background:transparent;border-color:transparent;color:var(--muted)}
 .btn.ghost:hover{background:var(--sunk);color:var(--text)}
-.btn.sm{padding:4px 9px;font-size:11.5px}
+.btn.sm{padding:5px 10px;font-size:12.5px}
 .btn.icon{width:32px;height:32px;justify-content:center;padding:0;font-size:15px}
 .btn.danger:hover{color:#fff;background:var(--danger);border-color:var(--danger)}
 .btn:disabled{opacity:.4;cursor:not-allowed}
@@ -68,27 +68,36 @@ input,select,textarea{font:inherit;color:var(--text)}
 .shell{flex:1;min-height:0;display:flex}
 aside{width:var(--side-w);flex:0 0 var(--side-w);background:var(--side);border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
 html[data-side="off"] aside,html[data-side="off"] .side-resizer{display:none}
-.side-head{padding:12px 12px 9px;border-bottom:1px solid var(--line-soft)}
-.side-title{font-size:11px;font-weight:700;letter-spacing:1px;color:var(--muted);margin:0 0 8px 3px;display:flex;justify-content:space-between}
-.side-head input{height:31px;padding:0 10px;font-size:12px;border-radius:8px;border:1px solid var(--line);background:var(--panel)}
+.side-head{padding:13px 13px 10px;border-bottom:1px solid var(--line-soft)}
+.side-title{font-size:12px;font-weight:700;letter-spacing:.8px;color:var(--muted);margin:0 0 9px 3px;display:flex;justify-content:space-between}
+.side-head input{height:34px;padding:0 11px;font-size:13px;border-radius:8px;border:1px solid var(--line);background:var(--panel)}
 .side-head input:focus{outline:2px solid var(--accent-soft);border-color:var(--accent)}
-.tree{flex:1;min-height:0;overflow:auto;padding:6px 8px 16px}
-.grp{margin-bottom:3px}
-.grp-h{display:flex;align-items:center;gap:7px;padding:7px 8px;border-radius:7px;cursor:pointer;color:var(--muted);font-size:11px;font-weight:700;letter-spacing:.4px}
+.tree{flex:1;min-height:0;overflow:auto;padding:8px 9px 18px}
+.grp{margin-bottom:7px;border:1px solid var(--line-soft);border-radius:10px;background:var(--panel-2);overflow:hidden}
+.grp-h{display:flex;align-items:center;gap:7px;padding:9px 8px;cursor:pointer;color:var(--text);font-size:13.5px;font-weight:700;letter-spacing:.2px}
 .grp-h:hover{background:var(--sunk)}
-.grp-h .caret{font-size:9px;width:10px;transition:transform .15s}
+.grp-h .caret{font-size:10px;width:11px;color:var(--muted);transition:transform .15s;flex:0 0 11px}
 .grp.closed .caret{transform:rotate(-90deg)}
 .grp.closed .grp-body{display:none}
-.grp-h .cnt{margin-left:auto;font-weight:500;font-family:var(--mono);font-size:10px;background:var(--panel);border:1px solid var(--line);border-radius:99px;padding:0 6px}
-.item{display:flex;align-items:center;gap:8px;padding:7px 9px 7px 24px;border-radius:7px;cursor:pointer;margin:1px 0}
+.grp.closed .grp-desc{display:none}
+.grp-h .gname{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.grp-h .cnt{font-weight:600;font-family:var(--mono);font-size:11px;color:var(--muted);background:var(--panel);border:1px solid var(--line);border-radius:99px;padding:1px 7px}
+.grp-h .ops{display:flex;gap:2px;flex:0 0 auto}
+.gop{width:23px;height:23px;display:grid;place-items:center;border:1px solid transparent;background:transparent;border-radius:6px;color:var(--muted);font-size:13px;padding:0}
+.gop:hover{background:var(--accent-soft);color:var(--accent);border-color:var(--line)}
+.gop.del:hover{background:#fee2e2;color:var(--danger);border-color:#fecaca}
+html[data-theme="dark"] .gop.del:hover{background:#4c1d24;color:#fb7185;border-color:#7f2a38}
+.grp-desc{padding:0 10px 7px 27px;color:var(--muted);font-size:11.5px;line-height:1.4}
+.grp-body{padding:2px 6px 7px}
+.item{display:flex;align-items:center;gap:8px;padding:8px 9px;border-radius:7px;cursor:pointer;margin:1px 0}
 .item:hover{background:var(--sunk)}
 .item.on{background:var(--accent-soft);color:var(--accent)}
-.item .nm{font-weight:600;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.item .sm{color:var(--muted);font-size:10.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.item .nm{font-weight:600;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:0 1 auto}
+.item .sm{color:var(--muted);font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1 1 auto;min-width:0}
 .item .dot{width:6px;height:6px;border-radius:50%;background:var(--warn);margin-left:auto;flex:0 0 6px}
-.item.empty{cursor:default;color:var(--muted);font-size:11px}
-.side-foot{border-top:1px solid var(--line);padding:9px 11px;display:flex;align-items:center;gap:8px}
-.path-mini{font-family:var(--mono);font-size:10px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.item.empty{cursor:default;color:var(--muted);font-size:12px;padding:8px 9px 8px 27px}
+.side-foot{border-top:1px solid var(--line);padding:10px 12px;display:flex;align-items:center;gap:8px}
+.path-mini{font-family:var(--mono);font-size:11px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;min-width:0}
 .side-resizer{width:5px;cursor:col-resize;background:transparent;flex:0 0 5px}
 .side-resizer:hover{background:var(--accent-soft)}
 
@@ -114,11 +123,11 @@ html[data-side="off"] aside,html[data-side="off"] .side-resizer{display:none}
 .keys div{display:flex;align-items:center;gap:7px}
 .work{flex:1;min-height:0;display:flex;flex-direction:column;padding:12px 16px 8px;gap:9px}
 .docbar{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
-.crumb{font-family:var(--mono);font-size:11px;color:var(--muted);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:4px 8px;max-width:380px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.crumb{font-family:var(--mono);font-size:12px;color:var(--muted);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:5px 9px;max-width:380px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .meta-grid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:8px}
 .field{min-width:0}
-.field label{display:block;font-size:10px;color:var(--muted);margin:0 0 3px 2px;letter-spacing:.3px}
-.field input,.field select{width:100%;height:30px;padding:5px 8px;font-size:12px;border:1px solid var(--line);border-radius:7px;background:var(--panel)}
+.field label{display:block;font-size:11.5px;color:var(--muted);margin:0 0 4px 2px;letter-spacing:.3px}
+.field input,.field select{width:100%;height:34px;padding:6px 9px;font-size:13px;border:1px solid var(--line);border-radius:7px;background:var(--panel)}
 .field input:focus,.field select:focus{outline:2px solid var(--accent-soft);border-color:var(--accent)}
 .f-name{grid-column:span 2}.f-cat{grid-column:span 2}.f-sum{grid-column:span 3}
 .f-alias{grid-column:span 2}.f-tags{grid-column:span 2}.f-order{grid-column:span 1}
@@ -135,12 +144,12 @@ html[data-side="off"] aside,html[data-side="off"] .side-resizer{display:none}
 .editor-pane{flex:1;min-width:0;display:flex;flex-direction:column;border:1px solid var(--line);border-radius:10px;background:var(--panel);overflow:hidden}
 .editor-head,.preview-head{height:29px;flex:0 0 29px;display:flex;align-items:center;gap:8px;padding:0 10px;border-bottom:1px solid var(--line-soft);font-size:10.5px;color:var(--muted);background:var(--panel-2)}
 .edit-body{flex:1;min-height:0;display:flex}
-.gutter{width:44px;flex:0 0 44px;overflow:hidden;padding:10px 8px 10px 0;text-align:right;line-height:21px;font-family:var(--mono);font-size:11px;color:var(--muted);background:var(--panel-2);white-space:pre;border-right:1px solid var(--line-soft)}
-#editorText{flex:1;min-height:0;border:0;border-radius:0;box-shadow:none;resize:none;padding:10px 12px;line-height:21px;font-family:var(--mono);font-size:12.5px;background:transparent;outline:none;tab-size:2}
+.gutter{width:48px;flex:0 0 48px;overflow:hidden;padding:10px 8px 10px 0;text-align:right;line-height:22px;font-family:var(--mono);font-size:12px;color:var(--muted);background:var(--panel-2);white-space:pre;border-right:1px solid var(--line-soft)}
+#editorText{flex:1;min-height:0;border:0;border-radius:0;box-shadow:none;resize:none;padding:10px 12px;line-height:22px;font-family:var(--mono);font-size:13.5px;background:transparent;outline:none;tab-size:2}
 .v-res{width:6px;cursor:col-resize;border-radius:3px;flex:0 0 6px}
 .v-res:hover{background:var(--accent-soft)}
 .preview-pane{width:var(--prev-w);flex:0 0 var(--prev-w);min-width:0;display:flex;flex-direction:column;border:1px solid var(--line);border-radius:10px;background:var(--panel-2);overflow:hidden}
-#previewText{flex:1;min-height:0;margin:0;padding:10px 12px;overflow:auto;font-family:var(--mono);font-size:12px;line-height:1.55;white-space:pre;tab-size:2}
+#previewText{flex:1;min-height:0;margin:0;padding:10px 12px;overflow:auto;font-family:var(--mono);font-size:13px;line-height:1.6;white-space:pre;tab-size:2}
 html[data-mode="edit"] .preview-pane,html[data-mode="edit"] .v-res{display:none}
 html[data-mode="preview"] .editor-pane,html[data-mode="preview"] .v-res{display:none}
 html[data-mode="preview"] .preview-pane{width:auto;flex:1}
@@ -161,11 +170,11 @@ html[data-mode="preview"] .preview-pane{width:auto;flex:1}
 .pfoot{border-top:1px solid var(--line);padding:7px 13px;font-size:10.5px;color:var(--muted)}
 
 /* 弹窗 / 提示 */
-dialog{border:1px solid var(--line);border-radius:13px;background:var(--panel);color:var(--text);padding:0;width:420px;box-shadow:var(--shadow)}
+dialog{border:1px solid var(--line);border-radius:13px;background:var(--panel);color:var(--text);padding:0;width:460px;box-shadow:var(--shadow)}
 dialog::backdrop{background:rgba(8,11,20,.4)}
-.dlg-h{padding:14px 17px;border-bottom:1px solid var(--line);font-weight:700;font-size:14px}
-.dlg-b{padding:16px 17px;display:flex;flex-direction:column;gap:11px}
-.dlg-f{padding:11px 17px;border-top:1px solid var(--line);display:flex;justify-content:flex-end;gap:8px}
+.dlg-h{padding:15px 18px;border-bottom:1px solid var(--line);font-weight:700;font-size:15.5px}
+.dlg-b{padding:18px 18px;display:flex;flex-direction:column;gap:13px}
+.dlg-f{padding:12px 18px;border-top:1px solid var(--line);display:flex;justify-content:flex-end;gap:8px}
 .toasts{position:fixed;right:16px;bottom:38px;display:flex;flex-direction:column;gap:8px;z-index:100}
 .toast{background:var(--panel);border:1px solid var(--line);border-left:3px solid var(--accent);border-radius:9px;box-shadow:var(--shadow);padding:9px 13px;font-size:12px;max-width:380px;animation:pop .18s ease}
 .toast.ok{border-left-color:var(--ok)}.toast.warn{border-left-color:var(--warn)}.toast.err{border-left-color:var(--danger)}
@@ -208,6 +217,7 @@ dialog::backdrop{background:rgba(8,11,20,.4)}
     <div class="tree" id="tree"></div>
     <div class="side-foot">
       <button class="btn sm" id="btnCat">＋ 分类</button>
+      <span class="kbd" title="分类标题上的按钮可改名、上下移动、删除">管理分类 →</span>
       <span class="path-mini" id="rootInfo"></span>
     </div>
   </aside>
@@ -315,13 +325,17 @@ dialog::backdrop{background:rgba(8,11,20,.4)}
 
 <dialog id="dlgCat">
   <form method="dialog" id="formCat">
-    <div class="dlg-h">新建分类</div>
+    <div class="dlg-h" id="cTitle">新建分类</div>
     <div class="dlg-b">
       <div class="field"><label>中文名</label><input id="cName" placeholder="云原生" required></div>
-      <div class="field"><label>目录名（ASCII，留空自动生成）</label><input id="cID" placeholder="cloud"></div>
+      <div class="field"><label>目录名（ASCII，建好后不改）</label><input id="cID" placeholder="cloud"></div>
       <div class="field"><label>一句话说明</label><input id="cDesc" placeholder="K8s 与容器编排"></div>
     </div>
-    <div class="dlg-f"><button value="cancel">取消</button><button value="ok" class="btn primary" id="cOk">创建</button></div>
+    <div class="dlg-f">
+      <button type="button" class="btn danger" id="cDel" hidden>删除分类</button>
+      <span class="sp"></span>
+      <button value="cancel">取消</button><button value="ok" class="btn primary" id="cOk">创建</button>
+    </div>
   </form>
 </dialog>
 
@@ -345,7 +359,7 @@ const S = {
   state:null, tabs:[], active:-1, section:'help', editKey:'help',
   view:'split', viewBeforeAll:null, width:0, collapsed:new Set(),
   rawMode:false, drafts:{}, paletteItems:[], paletteIdx:0, searchTimer:null,
-  relocateKind:'move'
+  relocateKind:'move', catEdit:''
 };
 const SECTIONS = {help:'帮助', examples:'示例', notes:'笔记', all:'全部'};
 
@@ -401,8 +415,18 @@ function renderSidebar(){
       (t.tags||[]).join(' ').toLowerCase().includes(kw));
     if (kw && !tools.length) continue;
     const closed = !kw && S.collapsed.has(c.id);
+    const op = (act, label, title) => '<button class="gop' + (act === 'del' ? ' del' : '') +
+      '" data-catop="' + act + '" data-cat="' + esc(c.id) + '" title="' + title + '">' + label + '</button>';
     html += '<div class="grp' + (closed ? ' closed' : '') + '">';
-    html += '<div class="grp-h" data-cat="' + esc(c.id) + '"><span class="caret">▼</span><span>' + esc(c.name) + '</span><span class="cnt">' + tools.length + '</span></div>';
+    html += '<div class="grp-h" data-cat="' + esc(c.id) + '">' +
+            '<span class="caret">▼</span><span class="gname">' + esc(c.name) + '</span>' +
+            '<span class="cnt" title="条目数">' + tools.length + '</span>' +
+            '<span class="ops">' +
+              op('up', '↑', '上移分类') + op('down', '↓', '下移分类') +
+              op('edit', '✎', '改名 / 改说明') +
+              (c.id === '_root' ? '' : op('del', '✕', '删除分类')) +
+            '</span></div>';
+    if (c.desc) html += '<div class="grp-desc" title="' + esc(c.desc) + '">' + esc(c.desc) + '</div>';
     html += '<div class="grp-body">';
     for (const t of tools){
       const on = active() && active().path === t.path;
@@ -412,12 +436,12 @@ function renderSidebar(){
               (dirty ? '<span class="dot"></span>' : '') + '</div>';
       shown++;
     }
-    if (!tools.length && !kw) html += '<div class="item empty">（空分类，点右上角新建）</div>';
+    if (!tools.length && !kw) html += '<div class="item empty">还没有条目，点右上角「＋ 新建条目」</div>';
     html += '</div></div>';
   }
   if (kw && !shown) html = '<div class="sr-empty">没有匹配的条目</div>';
   box.innerHTML = html;
-  $('#sideCount').textContent = S.state.total;
+  $('#sideCount').textContent = S.state.total + ' 条';
 }
 function renderCatSelects(){
   const opts = (S.state ? S.state.categories : []).map(c =>
@@ -608,13 +632,59 @@ async function doRelocate(){
     toast((S.relocateKind === 'move' ? '已移动到 ' : '已复制到 ') + r.path, 'ok');
   } catch(e){ toast(e.message, 'err'); }
 }
+function openCatDialog(c){
+  S.catEdit = c ? c.id : '';
+  if (c){
+    $('#cTitle').textContent = '编辑分类 · ' + c.name;
+    $('#cName').value = c.name; $('#cID').value = c.id; $('#cDesc').value = c.desc || '';
+    $('#cID').disabled = true; $('#cOk').textContent = '保存'; $('#cDel').hidden = false;
+  } else {
+    $('#cTitle').textContent = '新建分类';
+    $('#cName').value = ''; $('#cID').value = ''; $('#cDesc').value = '';
+    $('#cID').disabled = false; $('#cOk').textContent = '创建'; $('#cDel').hidden = true;
+  }
+  $('#dlgCat').showModal();
+}
 async function createCategory(){
   const name = $('#cName').value.trim(); if (!name) return;
   try {
-    const r = await api('/api/category', {name, id:$('#cID').value.trim(), desc:$('#cDesc').value.trim()});
-    await loadState();
-    if (active()){ $('#fCat').value = r.id; syncForm(); }
-    toast('已创建分类：' + r.name, 'ok');
+    let r;
+    if (S.catEdit){
+      r = await api('/api/category/update', {id:S.catEdit, name, desc:$('#cDesc').value.trim()});
+      toast('已保存分类：' + r.name, 'ok');
+    } else {
+      r = await api('/api/category', {name, id:$('#cID').value.trim(), desc:$('#cDesc').value.trim()});
+      if (active()){ $('#fCat').value = r.id; syncForm(); }
+      toast('已创建分类：' + r.name, 'ok');
+    }
+    if ($('#dlgCat').open) $('#dlgCat').close();
+    await loadState(); renderCatSelects(); applyForm();
+  } catch(e){ toast(e.message, 'err'); }
+}
+async function delCategory(id){
+  const c = (S.state.categories || []).find(x => x.id === id); if (!c) return;
+  const n = (c.tools || []).length;
+  if (!confirm(n ? '确定删除分类「' + c.name + '」吗？\n它下面的 ' + n + ' 个条目也会一起删除，不可撤销。'
+                 : '确定删除空分类「' + c.name + '」吗？')) return;
+  try {
+    const r = await api('/api/category/delete', {id, force:true});
+    // 关闭已被删除的条目标签
+    S.tabs = S.tabs.filter(t => !(t.path && t.path.startsWith(id + '/')));
+    if (S.tabs.length && S.active >= S.tabs.length) S.active = S.tabs.length - 1;
+    if (!S.tabs.length) S.active = -1;
+    if ($('#dlgCat').open) $('#dlgCat').close();
+    await loadState(); renderTabs(); applyForm(); renderWelcome();
+    toast('已删除分类「' + c.name + '」（' + r.deleted + ' 个条目）', 'ok');
+  } catch(e){ toast(e.message, 'err'); }
+}
+async function moveCategory(id, dir){
+  const ids = S.state.categories.map(c => c.id);
+  const i = ids.indexOf(id); const j = i + dir;
+  if (i < 0 || j < 0 || j >= ids.length) return;
+  [ids[i], ids[j]] = [ids[j], ids[i]];
+  try {
+    await api('/api/category/reorder', {ids});
+    await loadState(); renderCatSelects();
   } catch(e){ toast(e.message, 'err'); }
 }
 
@@ -721,7 +791,7 @@ function paletteItems(){
   }
   items.push(
     {icon:'＋', label:'新建条目', sub:'Ctrl N', keys:'new add', run:newTool},
-    {icon:'▦', label:'新建分类', sub:'', keys:'category newcat', run:()=>$('#dlgCat').showModal()},
+    {icon:'▦', label:'管理分类', sub:'改名 / 排序 / 删除', keys:'category newcat manage', run:()=>openCatDialog(null)},
     {icon:'✓', label:'保存当前条目', sub:'Ctrl S', keys:'save', run:()=>save(false)},
     {icon:'◫', label:'切换分屏 / 预览', sub:'Ctrl P', keys:'view preview split', run:()=>setView(S.view === 'preview' ? 'split' : 'preview')},
     {icon:'◐', label:'切换深浅主题', sub:'', keys:'theme dark light', run:toggleTheme},
@@ -764,8 +834,9 @@ function toggleSide(){
 /* ---------- 事件绑定 ---------- */
 function bind(){
   $('#btnNew').onclick = newTool;
-  $('#btnCat').onclick = () => { $('#cName').value=''; $('#cID').value=''; $('#cDesc').value=''; $('#dlgCat').showModal(); };
+  $('#btnCat').onclick = () => openCatDialog(null);
   $('#formCat').onsubmit = e => { if (e.submitter && e.submitter.value === 'ok'){ e.preventDefault(); createCategory(); } };
+  $('#cDel').onclick = () => { if (S.catEdit) delCategory(S.catEdit); };
   $('#formRelocate').onsubmit = e => { if (e.submitter && e.submitter.value === 'ok'){ e.preventDefault(); doRelocate(); } };
   $('#btnDel').onclick = del;
   $('#btnMove').onclick = () => openRelocate('move');
@@ -778,6 +849,17 @@ function bind(){
 
   $('#sideSearch').oninput = renderSidebar;
   $('#tree').onclick = e => {
+    const op = e.target.closest('[data-catop]');
+    if (op){
+      e.stopPropagation();
+      const id = op.dataset.cat, act = op.dataset.catop;
+      if (act === 'edit'){
+        const c = (S.state.categories || []).find(x => x.id === id);
+        if (c) openCatDialog(c);
+      } else if (act === 'del') delCategory(id);
+      else moveCategory(id, act === 'up' ? -1 : 1);
+      return;
+    }
     const cat = e.target.closest('[data-cat]');
     if (cat){ const id = cat.dataset.cat; if (S.collapsed.has(id)) S.collapsed.delete(id); else S.collapsed.add(id); renderSidebar(); return; }
     const item = e.target.closest('[data-path]');

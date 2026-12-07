@@ -293,6 +293,108 @@ func TestCreateCategory(t *testing.T) {
 	}
 }
 
+func TestCategoryUpdateRenameAndDesc(t *testing.T) {
+	s, dir := newTestServer(t)
+	h := s.Handler()
+	w, out := doJSON(t, h, "POST", "/api/category/update", map[string]any{
+		"id": "webtest", "name": "Web 安全", "desc": "改过的说明", "order": 5,
+	}, nil)
+	if w.Code != 200 || out["name"] != "Web 安全" {
+		t.Fatalf("改分类失败 %d %s", w.Code, w.Body.String())
+	}
+	// state 里名字、说明、顺序都要更新
+	w2, _ := doJSON(t, h, "GET", "/api/state", nil, nil)
+	if w2.Code != 200 {
+		t.Fatal(w2.Body.String())
+	}
+	var got struct {
+		Categories []struct {
+			ID, Name, Desc string
+			Order          int
+		} `json:"categories"`
+	}
+	if err := json.Unmarshal(w2.Body.Bytes(), &got); err != nil {
+		t.Fatal(err)
+	}
+	if len(got.Categories) != 2 || got.Categories[0].ID != "webtest" || got.Categories[0].Order != 5 {
+		t.Fatalf("顺序没更新: %s", w2.Body.String())
+	}
+	if got.Categories[0].Name != "Web 安全" || got.Categories[0].Desc != "改过的说明" {
+		t.Fatalf("名字/说明没更新: %s", w2.Body.String())
+	}
+	// 配置文件里也在
+	b, _ := os.ReadFile(filepath.Join(dir, "categories.json"))
+	if !strings.Contains(string(b), "Web 安全") {
+		t.Fatalf("没写回配置: %s", b)
+	}
+	// 重名要拒绝
+	w3, _ := doJSON(t, h, "POST", "/api/category/update", map[string]any{
+		"id": "webtest", "name": "信息收集",
+	}, nil)
+	if w3.Code != 409 {
+		t.Fatalf("重名应 409，实际 %d", w3.Code)
+	}
+}
+
+func TestCategoryReorder(t *testing.T) {
+	s, _ := newTestServer(t)
+	h := s.Handler()
+	w, _ := doJSON(t, h, "POST", "/api/category/reorder", map[string]any{
+		"ids": []string{"webtest", "recon"},
+	}, nil)
+	if w.Code != 200 {
+		t.Fatalf("排序失败 %d %s", w.Code, w.Body.String())
+	}
+	w2, body := doJSON(t, h, "GET", "/api/state", nil, nil)
+	s1, _ := body["categories"].([]any)
+	if w2.Code != 200 || len(s1) != 2 || fmt.Sprint(s1[0].(map[string]any)["id"]) != "webtest" {
+		t.Fatalf("state 顺序不对: %s", w2.Body.String())
+	}
+	// 非法 ID 拒绝
+	w3, _ := doJSON(t, h, "POST", "/api/category/reorder", map[string]any{
+		"ids": []string{"../evil"},
+	}, nil)
+	if w3.Code != 400 {
+		t.Fatalf("非法 ID 应 400，实际 %d", w3.Code)
+	}
+}
+
+func TestCategoryDeleteNeedsForce(t *testing.T) {
+	s, dir := newTestServer(t)
+	h := s.Handler()
+	// 有条目的分类：先拦一下，确认后 force 删除
+	w, out := doJSON(t, h, "POST", "/api/category/delete", map[string]any{"id": "recon"}, nil)
+	if w.Code != 409 || out["count"] != float64(1) {
+		t.Fatalf("应提示有条目 %d %v", w.Code, out)
+	}
+	w2, _ := doJSON(t, h, "POST", "/api/category/delete", map[string]any{"id": "recon", "force": true}, nil)
+	if w2.Code != 200 {
+		t.Fatalf("force 删除失败 %d %s", w2.Code, w2.Body.String())
+	}
+	if _, err := os.Stat(filepath.Join(dir, "recon", "nmap.md")); !os.IsNotExist(err) {
+		t.Fatal("条目没删掉")
+	}
+	st, err := store.Load(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range st.AllCats {
+		if c.ID == "recon" {
+			t.Fatal("分类登记还在")
+		}
+	}
+	// 空分类直接删
+	w3, _ := doJSON(t, h, "POST", "/api/category/delete", map[string]any{"id": "webtest"}, nil)
+	if w3.Code != 200 {
+		t.Fatalf("空分类删除失败 %d %s", w3.Code, w3.Body.String())
+	}
+	// 非法 ID 拒绝
+	w4, _ := doJSON(t, h, "POST", "/api/category/delete", map[string]any{"id": "../evil", "force": true}, nil)
+	if w4.Code != 400 {
+		t.Fatalf("非法 ID 应 400，实际 %d", w4.Code)
+	}
+}
+
 func TestDeleteTool(t *testing.T) {
 	s, dir := newTestServer(t)
 	w, _ := doJSON(t, s.Handler(), "POST", "/api/delete", map[string]any{"path": "recon/nmap.md"}, nil)
