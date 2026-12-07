@@ -35,6 +35,8 @@ type Tool struct {
 	Tags     []string
 	Order    int
 	Path     string
+	// Extra 是 frontmatter 里程序不认识的原始行，保存时原样写回，避免用户自加的字段被吃掉
+	Extra []string
 
 	HelpSrc     string
 	ExamplesSrc string
@@ -132,6 +134,21 @@ func Load(root string) (*Store, error) {
 		}
 		cat.Tools = append(cat.Tools, loose...)
 		s.Cats = append(s.Cats, cat)
+	}
+
+	// categories.json 里登记过、但还没建目录的分类也要进索引，
+	// 否则「刚登记的空白分类」在界面上会凭空消失
+	for id, cat := range catMeta {
+		found := false
+		for _, have := range s.Cats {
+			if have.ID == id {
+				found = true
+				break
+			}
+		}
+		if !found && len(cat.Tools) == 0 {
+			s.Cats = append(s.Cats, cat)
+		}
 	}
 
 	// 排序 + 建索引

@@ -59,27 +59,32 @@ func Scan(root string) ([]Finding, error) {
 			return nil
 		}
 		rel, _ := filepath.Rel(root, path)
-		for i, line := range strings.Split(string(b), "\n") {
-			if strings.Contains(line, allowMarker) {
-				continue
-			}
-			for _, r := range rules {
-				m := r.re.FindString(line)
-				if m == "" {
-					continue
-				}
-				out = append(out, Finding{
-					File: filepath.ToSlash(rel),
-					Line: i + 1,
-					Kind: r.kind,
-					Text: mask(strings.TrimSpace(m)),
-				})
-				break
-			}
+		for _, f := range ScanText(string(b)) {
+			f.File = filepath.ToSlash(rel)
+			out = append(out, f)
 		}
 		return nil
 	})
 	return out, err
+}
+
+// ScanText 扫描一段文本（不落盘，Web 编辑保存前用）。
+func ScanText(text string) []Finding {
+	var out []Finding
+	for i, line := range strings.Split(strings.ReplaceAll(text, "\r\n", "\n"), "\n") {
+		if strings.Contains(line, allowMarker) {
+			continue
+		}
+		for _, r := range rules {
+			m := r.re.FindString(line)
+			if m == "" {
+				continue
+			}
+			out = append(out, Finding{Line: i + 1, Kind: r.kind, Text: mask(strings.TrimSpace(m))})
+			break
+		}
+	}
+	return out
 }
 
 // mask 保留首尾少量字符，避免把凭据原样打到日志/终端里。

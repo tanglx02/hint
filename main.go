@@ -34,6 +34,8 @@ type options struct {
 	quiet   bool
 	json    bool
 	noPush  bool
+	web     bool
+	port    int
 	width   int
 	dir     string
 	cat     string
@@ -100,7 +102,13 @@ func run(argv []string) int {
 			return cmdInit(opts)
 		case "move", "mv":
 			return cmdMove(opts, root)
+		case "web":
+			return cmdWeb(opts, root)
 		}
+	}
+
+	if opts.web {
+		return cmdWeb(opts, root)
 	}
 
 	st, lerr := loadStore(root)
@@ -208,6 +216,18 @@ func parseArgs(argv []string) (*options, error) {
 			o.json = true
 		case a == "--no-push" || a == "--local":
 			o.noPush = true
+		case a == "--web" || a == "-web":
+			o.web = true
+		case a == "--port" || a == "-port":
+			if i+1 >= len(argv) {
+				return nil, fmt.Errorf("%s 需要一个端口号", a)
+			}
+			i++
+			n, err := strconv.Atoi(argv[i])
+			if err != nil || n < 1 || n > 65535 {
+				return nil, fmt.Errorf("端口号不合法")
+			}
+			o.port = n
 		case a == "-c" || a == "--cat":
 			if i+1 >= len(argv) {
 				return nil, fmt.Errorf("%s 需要一个分类", a)
@@ -506,6 +526,7 @@ func printHelp() {
   hint new [工具名]         交互式新建条目：选分类 → 自动生成骨架 → 填内容
   hint new <名> -c <分类> -s "描述"    非交互模式
   hint newcat [中文名] [目录名]        新建分类
+  hint --web                起网页编辑器（默认 http://127.0.0.1:7788），录入更快
   hint where                打印数据目录位置（加 -a 看完整查找顺序）
   hint move <目录>          把数据搬到别处（只复制，不删旧目录）
 
@@ -526,6 +547,7 @@ func printHelp() {
   -s, --summary S  新建条目时指定一句话描述
   -m, --message S  save 时的提交说明
       --no-push    save 时只提交不推送
+      --port N     --web 的端口（默认 7788，被占用会自动往后找）
       --no-color   关闭颜色
       --json       check 时按 JSON 行输出
   -h, --help       显示本帮助

@@ -38,8 +38,8 @@ func LoadTool(path, catID string) (*Tool, error) {
 	if err != nil {
 		return nil, err
 	}
-	meta, body := splitFrontmatter(strings.ReplaceAll(string(b), "\r\n", "\n"))
-	t := &Tool{Path: path, Category: catID}
+	meta, extra, body := splitFrontmatter(strings.ReplaceAll(string(b), "\r\n", "\n"))
+	t := &Tool{Path: path, Category: catID, Extra: extra}
 	t.Name = meta.first("name")
 	if t.Name == "" {
 		base := filepath.Base(path)
@@ -86,11 +86,14 @@ func (m metaMap) list(keys ...string) []string {
 }
 
 // splitFrontmatter 解析极简 YAML 头部，支持 key: value / key: [a, b] / 短横线列表。
-func splitFrontmatter(s string) (metaMap, string) {
+// 同时把程序不认识的键（含注释）原样收集到 extra，保存写回时不会丢。
+func splitFrontmatter(s string) (metaMap, []string, string) {
 	meta := metaMap{}
+	var extra []string
+	known := map[string]bool{"name": true, "aliases": true, "alias": true, "tags": true, "tag": true, "summary": true, "order": true}
 	lines := strings.Split(s, "\n")
 	if len(lines) == 0 || strings.TrimSpace(lines[0]) != "---" {
-		return meta, s
+		return meta, nil, s
 	}
 	end := -1
 	for i := 1; i < len(lines); i++ {
@@ -100,16 +103,25 @@ func splitFrontmatter(s string) (metaMap, string) {
 		}
 	}
 	if end < 0 {
-		return meta, s
+		return meta, nil, s
 	}
 	curKey := ""
+	curExtra := false
 	for _, line := range lines[1:end] {
 		t := strings.TrimSpace(line)
-		if t == "" || strings.HasPrefix(t, "#") {
+		if t == "" {
+			continue
+		}
+		if strings.HasPrefix(t, "#") {
+			extra = append(extra, line)
 			continue
 		}
 		if strings.HasPrefix(t, "- ") && curKey != "" {
-			meta[curKey] = append(meta[curKey], unquote(strings.TrimSpace(t[2:])))
+			if curExtra {
+				extra = append(extra, line)
+			} else {
+				meta[curKey] = append(meta[curKey], unquote(strings.TrimSpace(t[2:])))
+			}
 			continue
 		}
 		idx := strings.Index(t, ":")
@@ -119,6 +131,11 @@ func splitFrontmatter(s string) (metaMap, string) {
 		key := strings.ToLower(strings.TrimSpace(t[:idx]))
 		val := strings.TrimSpace(t[idx+1:])
 		curKey = key
+		curExtra = !known[key]
+		if curExtra {
+			extra = append(extra, line)
+			continue
+		}
 		if val == "" {
 			continue
 		}
@@ -134,7 +151,7 @@ func splitFrontmatter(s string) (metaMap, string) {
 		}
 		meta[key] = append(meta[key], unquote(val))
 	}
-	return meta, strings.Join(lines[end+1:], "\n")
+	return meta, extra, strings.Join(lines[end+1:], "\n")
 }
 
 func unquote(s string) string {

@@ -342,6 +342,7 @@ setx HINT_HOME "E:\hint-data"   # 钉死，新开终端生效
 | `hint <工具> <段落>` | 段落可写 `帮助` / `示例` / `笔记` / `全部` |
 | `hint list` | 列出全部收录内容 |
 | `hint search <关键词>` | 在名称、别名、标签、描述、正文里搜 |
+| **`hint --web`** | **起本地网页编辑器（127.0.0.1:7788），批量录入更快** |
 | `hint new [名字]` | 新建条目：选分类 → 自动生成骨架 |
 | `hint newcat [中文名]` | 新建分类 |
 | `hint save` | 自检 + git add/commit/push 一条龙 |
@@ -373,6 +374,25 @@ q            退出
 ## 加内容
 
 不用改代码、不用重新编译。
+
+### 用网页录入（`hint --web`）
+
+条目多了以后，在终端里手敲 markdown 有点慢。起一个本地网页编辑器：
+
+```bash
+hint --web                 # http://127.0.0.1:7788
+hint --web --port 8080     # 换端口（被占用会自动往后找）
+```
+
+左边列表、右边编辑器，改完 `Ctrl+S` 直接写回 `data/`，回终端 `hint save` 就提交了。
+
+- 新建条目 / 新建分类，不用记目录结构和 frontmatter
+- 三个段落分开编辑（帮助 / 示例 / 笔记），一键预览终端里的**真实排版**
+- 保存前自动跑凭据自检，命中先弹警告，确认了才写
+- 保留你自己往 frontmatter 里加的自定义字段
+
+服务只监听 `127.0.0.1`，不对外网开放，也没有账号密码（本机工具，同机用户可见）。
+所有写操作都要求 `application/json` 并校验 `Origin`，别的网页没法跨站往你的数据里塞东西。
 
 ### 加工具：一条命令
 
@@ -586,6 +606,7 @@ main.go              命令行入口、参数解析、子命令分发
 cmd_new.go           hint new / newcat：生成骨架、选分类、登记分类
 cmd_save.go          hint save / export：git 提交与 zip 打包
 cmd_move.go          hint move：数据目录搬迁
+cmd_web.go           hint --web：起本地网页编辑器
 paths.go             数据目录查找 + 内置样例释放
 data/                ★ 数据（唯一需要维护的部分）
   categories.json    分类定义
@@ -601,13 +622,15 @@ internal/
   theme/             ANSI 样式
   audit/             凭据自检 + pre-commit 钩子内容
   scaffold/          条目骨架生成
+  web/               本地网页编辑器（net/http + embed，单页无框架）
 ```
 
 依赖单向：`main → tui → render → md → width/theme`，`store` 不依赖渲染层。
 想换 UI 只动 `tui`，想换排版只动 `render`/`md`。
 
 测试覆盖：数据加载与别名解析、加文件即时生效、新建分类不丢原有字段、生成的骨架能直接被识别、
-凭据自检四类模式、界面在 5 种窗口尺寸下不超宽不崩。
+凭据自检四类模式、界面在 5 种窗口尺寸下不超宽不崩、
+Web 接口的增删改查与路径穿越/跨站拦截。
 
 发版（任选其一）：
 
