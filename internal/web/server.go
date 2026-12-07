@@ -84,6 +84,10 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("/api/delete", s.handleDelete)
 	mux.HandleFunc("/api/category", s.handleCategory)
 	mux.HandleFunc("/api/preview", s.handlePreview)
+	mux.HandleFunc("/api/search", s.handleSearch)
+	mux.HandleFunc("/api/rawwrite", s.handleRawWrite)
+	mux.HandleFunc("/api/move", s.handleMove)
+	mux.HandleFunc("/api/duplicate", s.handleDuplicate)
 	return s.guard(mux)
 }
 
@@ -167,6 +171,7 @@ type toolResp struct {
 	Help     string   `json:"help"`
 	Examples string   `json:"examples"`
 	Notes    string   `json:"notes"`
+	Raw      string   `json:"raw"`
 }
 
 // ---------- /api/state ----------
@@ -224,8 +229,10 @@ func (s *Server) handleTool(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 404, "读不到这个文件")
 		return
 	}
+	rawBytes, _ := os.ReadFile(abs) // 原文只读展示，读不到就留空
 	writeJSON(w, 200, toolResp{
 		Path:     rel,
+		Raw:      string(rawBytes),
 		Name:     t.Name,
 		Summary:  t.Summary,
 		Category: filepath.Base(filepath.Dir(abs)),
@@ -482,12 +489,201 @@ func (s *Server) handlePreview(w http.ResponseWriter, r *http.Request) {
 	old := theme.NoColor
 	theme.NoColor = true
 	out := map[string][]string{}
-	for _, sec := range []int{render.SecHelp, render.SecExamples, render.SecNotes} {
+	for _, sec := range []int{render.SecHelp, render.SecExamples, render.SecNotes, render.SecAll} {
 		out[render.SectionName(sec)] = render.Build(t, sec, width)
 	}
 	theme.NoColor = old
 	writeJSON(w, 200, out)
 }
+
+// ---------- /api/search：跨全部段落全文搜索 ----------
+
+type searchHit struct {
+	Path     string `json:"path"`
+	Name     string `json:"name"`
+	Category string `json:"category"`
+	Where    string `json:"where"`
+	Snippet  string `json:"snippet"`
+}
+
+func (s *Server) handleSearch(w http.ResponseWriter, r *http.Request) {
+	q := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("q")))
+	hits := []searchHit{}
+	if q == "" {
+		writeJSON(w, 200, map[string]any{"hits": hits})
+		return
+	}
+	st, err := store.Load(s.Root)
+	if err != nil {
+		writeErr(w, 500, err.Error())
+		return
+	}
+	strip := strings.NewReplacer("**", "", "`", "", "### ", "", "## ", "")
+	for _, t := range st.Tools {
+		rel, _ := filepath.Rel(s.Root, t.Path)
+		rel = filepath.ToSlash(rel)
+		if strings.Contains(strings.ToLower(t.Name), q) ||
+			strings.Contains(strings.ToLower(t.Summary), q) ||
+			strings.Contains(strings.ToLower(strings.Join(t.Tags, " ")), q) {
+			sn := t.Summary
+			if sn == "" {
+				sn = strings.Join(t.Tags, " · ")
+			}
+			hits = append(hits, searchHit{Path: rel, Name: t.Name, Category: t.Category, Where: "名称", Snippet: sn})
+			continue
+		}
+		for _, sec := range []struct{ name, text string }{
+			{"帮助", t.HelpSrc}, {"示例", t.ExamplesSrc}, {"笔记", t.NotesSrc},
+		} {
+			found := false
+			for _, line := range strings.Split(sec.text, "\n") {
+				if !strings.Contains(strings.ToLower(line), q) {
+					continue
+				}
+				sn := strings.TrimSpace(strip.Replace(line))
+				if len([]rune(sn)) > 90 {
+					sn = string([]rune(sn)[:90]) + "…"
+				}
+				hits = append(hits, searchHit{Path: rel, Name: t.Name, Category: t.Category, Where: sec.name, Snippet: sn})
+				found = true
+				break
+			}
+			if found {
+				break
+			}
+		}
+		if len(hits) >= 80 {
+			break
+		}
+	}
+	writeJSON(w, 200, map[string]any{"hits": hits})
+}
+
+// ---------- /api/rawwrite：直接写整份 markdown（高级模式） ----------
+
+func (s *Server) handleRawWrite(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Path    string `json:"path"`
+		Content string `json:"content"`
+		Force   bool   `json:"force"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4<<20)).Decode(&in); err != nil {
+		writeErr(w, 400, "请求体解析失败")
+		return
+	}
+	abs, rel, err := s.safePath(in.Path)
+	if err != nil {
+		writeErr(w, 400, err.Error())
+		return
+	}
+	warnings := audit.ScanText(in.Content)
+	if len(warnings) > 0 && !in.Force {
+		writeJSON(w, 409, saveResp{OK: false, Path: rel, Warnings: warnings})
+		return
+	}
+	if err := os.MkdirAll(filepath.Dir(abs), 0o755); err != nil {
+		writeErr(w, 500, err.Error())
+		return
+	}
+	if err := os.WriteFile(abs, []byte(in.Content), 0o644); err != nil {
+		writeErr(w, 500, err.Error())
+		return
+	}
+	writeJSON(w, 200, saveResp{OK: true, Path: rel})
+}
+
+// ---------- /api/move、/api/duplicate ----------
+
+type relocateReq struct {
+	Path     string `json:"path"`
+	Name     string `json:"name"`
+	Category string `json:"category"`
+}
+
+// relocate 把条目写到新位置；removeOld 为真时删除原文件。
+func (s *Server) relocate(w http.ResponseWriter, r *http.Request, removeOld bool) {
+	var in relocateReq
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 64<<10)).Decode(&in); err != nil {
+		writeErr(w, 400, "请求体解析失败")
+		return
+	}
+	abs, _, err := s.safePath(in.Path)
+	if err != nil {
+		writeErr(w, 400, err.Error())
+		return
+	}
+	t, err := store.LoadTool(abs, "")
+	if err != nil {
+		writeErr(w, 404, "读不到原文件")
+		return
+	}
+	name := strings.TrimSpace(in.Name)
+	if name == "" {
+		name = t.Name
+	}
+	cat := safeDir(in.Category)
+	if strings.TrimSpace(in.Category) == "" {
+		cat = filepath.Base(filepath.Dir(abs))
+	}
+	// 分类可能已登记但目录还没建（比如手改了 categories.json），这里补建
+	st, err := store.Load(s.Root)
+	if err != nil {
+		writeErr(w, 500, err.Error())
+		return
+	}
+	known := false
+	for _, c := range st.AllCats {
+		if c.ID == cat {
+			known = true
+			break
+		}
+	}
+	if !known {
+		writeErr(w, 400, "目标分类不存在，请先建分类")
+		return
+	}
+	if err := os.MkdirAll(filepath.Join(s.Root, cat), 0o755); err != nil {
+		writeErr(w, 500, err.Error())
+		return
+	}
+	newAbs, _ := filepath.Abs(filepath.Join(s.Root, cat, scaffold.ID(name, "tool")+".md"))
+	abs, _ = filepath.Abs(abs)
+	if abs != newAbs {
+		if _, err := os.Stat(newAbs); err == nil {
+			writeErr(w, 409, "目标名字已经存在，换一个")
+			return
+		}
+	} else if !removeOld {
+		writeErr(w, 409, "同分类下已经叫这个名字了，换一个")
+		return
+	}
+	doc := buildDoc(saveReq{
+		Name:     name,
+		Category: cat,
+		Summary:  t.Summary,
+		Aliases:  strings.Join(t.Aliases, ", "),
+		Tags:     strings.Join(t.Tags, ", "),
+		Order:    t.Order,
+		Help:     t.HelpSrc,
+		Examples: t.ExamplesSrc,
+		Notes:    t.NotesSrc,
+	}, t.Extra)
+	if err := os.WriteFile(newAbs, []byte(doc), 0o644); err != nil {
+		writeErr(w, 500, err.Error())
+		return
+	}
+	if removeOld && newAbs != abs {
+		if err := os.Remove(abs); err != nil {
+			writeErr(w, 500, err.Error())
+			return
+		}
+	}
+	rel, _ := filepath.Rel(s.Root, newAbs)
+	writeJSON(w, 200, saveResp{OK: true, Path: filepath.ToSlash(rel)})
+}
+
+func (s *Server) handleMove(w http.ResponseWriter, r *http.Request)      { s.relocate(w, r, true) }
+func (s *Server) handleDuplicate(w http.ResponseWriter, r *http.Request) { s.relocate(w, r, false) }
 
 // ---------- 工具函数 ----------
 

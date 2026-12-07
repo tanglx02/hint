@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -300,5 +301,112 @@ func TestDeleteTool(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(dir, "recon", "nmap.md")); !os.IsNotExist(err) {
 		t.Fatal("文件还在")
+	}
+}
+
+func TestSearchBodyAndName(t *testing.T) {
+	s, _ := newTestServer(t)
+	h := s.Handler()
+	w, out := doJSON(t, h, "GET", "/api/search?q="+url.QueryEscape("指定端口"), nil, nil)
+	if w.Code != 200 {
+		t.Fatalf("搜索失败 %d", w.Code)
+	}
+	hits, _ := out["hits"].([]any)
+	if len(hits) == 0 {
+		t.Fatalf("正文搜索无结果: %s", w.Body.String())
+	}
+	first, _ := hits[0].(map[string]any)
+	if first["path"] != "recon/nmap.md" || first["where"] != "帮助" {
+		t.Fatalf("结果不对: %v", first)
+	}
+	// 名称也能搜到
+	w2, out2 := doJSON(t, h, "GET", "/api/search?q=nmap", nil, nil)
+	if w2.Code != 200 || fmt.Sprint(out2["hits"]) == "[]" {
+		t.Fatalf("名称搜索失败: %s", w2.Body.String())
+	}
+}
+
+func TestToolReturnsRawMarkdown(t *testing.T) {
+	s, _ := newTestServer(t)
+	_, out := doJSON(t, s.Handler(), "GET", "/api/tool?path=recon/nmap.md", nil, nil)
+	raw := fmt.Sprint(out["raw"])
+	if !strings.Contains(raw, "## 帮助") || !strings.Contains(raw, "custom-key: 保留我") {
+		t.Fatalf("原文没带出来: %q", raw)
+	}
+}
+
+func TestRawWriteAndCredentialGuard(t *testing.T) {
+	s, dir := newTestServer(t)
+	h := s.Handler()
+	doc := "---\nname: nmap\n---\n\n## 帮助\n\n-p <端口>\n  改过的原文。\n"
+	w, _ := doJSON(t, h, "POST", "/api/rawwrite", map[string]any{
+		"path": "recon/nmap.md", "content": doc,
+	}, nil)
+	if w.Code != 200 {
+		t.Fatalf("原文写入失败 %d %s", w.Code, w.Body.String())
+	}
+	b, _ := os.ReadFile(filepath.Join(dir, "recon", "nmap.md"))
+	if !strings.Contains(string(b), "改过的原文") {
+		t.Fatal("原文没写进去")
+	}
+	// 凭据拦截；force 才写
+	w2, _ := doJSON(t, h, "POST", "/api/rawwrite", map[string]any{
+		"path": "recon/nmap.md", "content": "password=Hunter2Secret",
+	}, nil)
+	if w2.Code != 409 {
+		t.Fatalf("原文也应拦凭据，实际 %d", w2.Code)
+	}
+	w3, _ := doJSON(t, h, "POST", "/api/rawwrite", map[string]any{
+		"path": "recon/nmap.md", "content": "password=Hunter2Secret", "force": true,
+	}, nil)
+	if w3.Code != 200 {
+		t.Fatalf("force 后应成功，实际 %d", w3.Code)
+	}
+}
+
+func TestMoveAndDuplicate(t *testing.T) {
+	s, dir := newTestServer(t)
+	h := s.Handler()
+	w, out := doJSON(t, h, "POST", "/api/move", map[string]any{
+		"path": "recon/nmap.md", "name": "portscan", "category": "webtest",
+	}, nil)
+	if w.Code != 200 || out["path"] != "webtest/portscan.md" {
+		t.Fatalf("移动失败 %d %s", w.Code, w.Body.String())
+	}
+	if _, err := os.Stat(filepath.Join(dir, "recon", "nmap.md")); !os.IsNotExist(err) {
+		t.Fatal("移动后原文件还在")
+	}
+	w2, out2 := doJSON(t, h, "POST", "/api/duplicate", map[string]any{
+		"path": "webtest/portscan.md", "name": "portscan-copy", "category": "recon",
+	}, nil)
+	if w2.Code != 200 || out2["path"] != "recon/portscan-copy.md" {
+		t.Fatalf("复制失败 %d %s", w2.Code, w2.Body.String())
+	}
+	if _, err := os.Stat(filepath.Join(dir, "webtest", "portscan.md")); err != nil {
+		t.Fatal("复制不应删掉原文件")
+	}
+	// 未知 frontmatter 字段跟着走
+	b, _ := os.ReadFile(filepath.Join(dir, "recon", "portscan-copy.md"))
+	if !strings.Contains(string(b), "custom-key: 保留我") {
+		t.Fatal("移动/复制时丢了自定义字段")
+	}
+	// 重名要拒绝
+	w3, _ := doJSON(t, h, "POST", "/api/duplicate", map[string]any{
+		"path": "webtest/portscan.md", "name": "portscan", "category": "webtest",
+	}, nil)
+	if w3.Code != 409 {
+		t.Fatalf("同目录重名应 409，实际 %d", w3.Code)
+	}
+}
+
+func TestPreviewIncludesAllSection(t *testing.T) {
+	s, _ := newTestServer(t)
+	_, out := doJSON(t, s.Handler(), "POST", "/api/preview", map[string]any{
+		"name": "nmap", "help": "-p <端口>\n  指定端口。\n",
+		"examples": "```bash\nnmap -p 80 x\n```\n", "notes": "踩坑记录\n", "width": 80,
+	}, nil)
+	all, _ := out["全部"].([]any)
+	if len(all) == 0 || !strings.Contains(fmt.Sprint(all), "指定端口") {
+		t.Fatalf("全部预览不对: %v", out["全部"])
 	}
 }
