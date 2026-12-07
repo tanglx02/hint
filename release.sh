@@ -28,7 +28,7 @@ echo "==> 交叉编译"
 ./build.sh
 
 echo "==> 生成校验文件"
-( cd dist && sha256sum * > SHA256SUMS && cat SHA256SUMS )
+( cd dist && rm -f SHA256SUMS && sha256sum hint-* > SHA256SUMS && cat SHA256SUMS )
 
 echo "==> 打 tag 并推送"
 if git rev-parse "$VER" >/dev/null 2>&1; then
